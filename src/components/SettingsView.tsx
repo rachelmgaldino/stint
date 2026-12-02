@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { themes, type CalendarSettings, type Category, type Settings, type Store } from "../store";
 import { SIZE_MAX, SIZE_MIN, SIZE_STEP, cleanSize } from "../fit";
+import { MAX_FOCUS_MINUTES } from "../timer";
 import * as G from "../google";
 import { playSound, testNotification } from "../platform";
 import { ratings } from "./Reflection";
@@ -325,7 +326,7 @@ export function SettingsView(p: Props) {
                 label={text.focusLength}
                 value={settings.focusMinutes}
                 min={1}
-                max={180}
+                max={MAX_FOCUS_MINUTES}
                 step={5}
                 unit={text.min}
                 onChange={(v) => set("focusMinutes", v)}

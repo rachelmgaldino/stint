@@ -12,7 +12,7 @@ I plan my day in focus sessions: say what I'm about to do, run a timer, note how
 
 ## Features
 
-- Drag a dot around the dial to set a session of up to 3 hours, or to change the time left while it runs
+- Drag a dot around the dial to set a session of up to 4 hours, or to change the time left while it runs
 - Flow mode for focus that counts up with no time limit
 - An intention and a category for each session, with recent tasks to pick from and a daily goal drawn in each look's own style
 - Next task switches tasks inside a session, from the app or the floating pill, and Split does it afterwards, so the day shows the real time per task

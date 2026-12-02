@@ -1,5 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
-import type { Kind } from "./timer";
+import { MAX_FOCUS_MINUTES, type Kind } from "./timer";
 import { languages, type Language } from "./i18n";
 import { looks, type Look } from "./look";
 import { SIZE_MAX, SIZE_MIN } from "./fit";
@@ -152,7 +152,7 @@ export const defaultSettings: Settings = {
 // The ranges of the Settings steppers (SettingsView.tsx), so a setting edited by
 // hand, or saved by another version, can't load out of bounds.
 const ranges = {
-  focusMinutes: [1, 180],
+  focusMinutes: [1, MAX_FOCUS_MINUTES],
   breakMinutes: [1, 59],
   longBreakMinutes: [2, 60],
   longBreakAfter: [15, 300],

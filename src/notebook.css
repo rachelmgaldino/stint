@@ -27,6 +27,8 @@
   --lemon-lip: #263a6e;
   --bubblegum: #ffb3c7;
   --bubblegum-lip: #263a6e;
+  --lap4: #cdb5f6;
+  --lap4-lip: #263a6e;
   --sky: #a9d8f5;
   --danger: #d1453b;
   --scrim: rgb(38 58 110 / 0.32);
@@ -75,6 +77,7 @@
     --matcha-lip: #f2efe6;
     --lemon-lip: #f2efe6;
     --bubblegum-lip: #f2efe6;
+    --lap4-lip: #f2efe6;
     --danger: #ff9b8f;
     --scrim: rgb(6 12 10 / 0.6);
     --break-stage: #2a3330;
@@ -116,6 +119,7 @@
   --matcha-lip: #f2efe6;
   --lemon-lip: #f2efe6;
   --bubblegum-lip: #f2efe6;
+  --lap4-lip: #f2efe6;
   --danger: #ff9b8f;
   --scrim: rgb(6 12 10 / 0.6);
   --break-stage: #2a3330;

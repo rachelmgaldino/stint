@@ -3,6 +3,9 @@
 
 export type Kind = "focus" | "break";
 
+/** The longest focus length that can be set, in minutes: four hours, one lap of the dial each. */
+export const MAX_FOCUS_MINUTES = 240;
+
 export type Timer =
   | { status: "idle" }
   | {

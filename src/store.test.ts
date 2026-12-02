@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultSettings, openStore, withDefaults, type SessionRecord } from "./store";
+import { MAX_FOCUS_MINUTES } from "./timer";
 
 describe("withDefaults", () => {
   it("loads nothing saved, and the defaults themselves, as the defaults", () => {
@@ -20,7 +21,7 @@ describe("withDefaults", () => {
 
   it("keeps numbers within the Settings steppers' ranges", () => {
     const s = withDefaults({ focusMinutes: 500, dailyGoal: 0, size: 500, defaultRating: 2.4, longBreakMinutes: 90 });
-    expect([s.focusMinutes, s.dailyGoal, s.size, s.defaultRating, s.longBreakMinutes]).toEqual([180, 1, 150, 2, 60]);
+    expect([s.focusMinutes, s.dailyGoal, s.size, s.defaultRating, s.longBreakMinutes]).toEqual([MAX_FOCUS_MINUTES, 1, 150, 2, 60]);
   });
 
   it("puts a look, language, theme or floating timer it doesn't know back to the default", () => {
