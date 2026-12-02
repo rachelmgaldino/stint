@@ -27,6 +27,9 @@
   --lemon-lip: #d9bc5f;
   --bubblegum: #f1b5c9;
   --bubblegum-lip: #c9708f;
+  /* The dial's fourth hour, after apricot, bubblegum and peri. */
+  --lap4: #9cd6c8;
+  --lap4-lip: #6aae9e;
   --sky: #add6e8;
   --danger: #c4506e;
   --scrim: rgb(42 35 64 / 0.38);

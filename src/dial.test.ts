@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clampMinutes, dragStep, lapAt, minuteAt, nextHourOffset, slicePath } from "./dial";
+import { MAX_FOCUS_MINUTES } from "./timer";
 
 describe("dial", () => {
   it("maps points around the face to minutes", () => {
@@ -48,6 +49,22 @@ describe("dial", () => {
   it("still moves between laps inside the range", () => {
     const r = dragStep({ hourOffset: 60, prev: 59, pinned: null }, 1, 180);
     expect(r.minutes).toBe(121);
+  });
+
+  it("lets a focus length go on to a fourth lap, and parks at four hours", () => {
+    // Crossing 12 o'clock at the end of the third hour starts the fourth lap.
+    let r = dragStep({ hourOffset: 120, prev: 58, pinned: null }, 2, MAX_FOCUS_MINUTES);
+    expect(r.minutes).toBe(182);
+    expect(r.state.pinned).toBeNull();
+    r = dragStep(r.state, 30, MAX_FOCUS_MINUTES);
+    expect(r.minutes).toBe(210);
+    expect(lapAt(r.minutes).lap).toBe(4);
+    r = dragStep(r.state, 58, MAX_FOCUS_MINUTES);
+    expect(r.minutes).toBe(238);
+    // Crossing 12 o'clock again, past the fourth lap, parks at the max.
+    r = dragStep(r.state, 2, MAX_FOCUS_MINUTES);
+    expect(r.minutes).toBe(240);
+    expect(r.state.pinned).toBe("max");
   });
 
   it("clamps to whole minutes within range", () => {

@@ -81,11 +81,12 @@ export function upClock(ms: number): string {
   return h ? `${h}:${rest}` : rest;
 }
 
-// Peach for the first hour, then pink, then periwinkle.
+// One colour per hour up to the four-hour max: peach for the first hour, then pink, periwinkle and mint.
 const focusLaps: Lap[] = [
   { color: "var(--apricot)", lip: "var(--apricot-lip)" },
   { color: "var(--bubblegum)", lip: "var(--bubblegum-lip)" },
   { color: "var(--peri)", lip: "var(--peri-lip)" },
+  { color: "var(--lap4)", lip: "var(--lap4-lip)" },
 ];
 const breakLaps: Lap[] = [{ color: "var(--lemon)", lip: "var(--lemon-lip)" }];
 
@@ -99,7 +100,7 @@ export function TimerPane(p: Props) {
   const left = active ? T.remaining(timer, now) : p.plannedMin * 60_000;
   const category = p.categories.find((c) => c.id === p.categoryId);
   const overtime = active && left <= 0;
-  const maxMinutes = kind === "focus" ? 180 : 60;
+  const maxMinutes = kind === "focus" ? T.MAX_FOCUS_MINUTES : 60;
   const minutes = flow ? spent / 60_000 : Math.max(0, left) / 60_000;
   const plannedEnd = timer.status === "running" ? timer.endsAt : now + Math.max(0, left);
   const text = t().timer;

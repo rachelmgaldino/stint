@@ -533,7 +533,7 @@ export default function App() {
     const from = e.start < n && e.end > n ? n : e.start;
     // An event has an end, so it gets a timer, not flow.
     if (settings.flow) void updateSettings({ ...settings, flow: false });
-    setPlannedMin(Math.min(180, Math.max(1, Math.round((e.end - from) / 60_000))));
+    setPlannedMin(Math.min(T.MAX_FOCUS_MINUTES, Math.max(1, Math.round((e.end - from) / 60_000))));
     setLive((l) => ({ ...l, intention: e.title }));
   };
 
@@ -606,7 +606,7 @@ export default function App() {
 
   const adjust = (minutes: number) => {
     if (timer.status === "idle") {
-      const max = idleKind === "focus" ? 180 : 60;
+      const max = idleKind === "focus" ? T.MAX_FOCUS_MINUTES : 60;
       setPlannedMin((m) => Math.min(max, Math.max(1, m + minutes)));
     } else {
       // Shift the end by exactly this much, so 2:51 + 5 is 7:51; scrub keeps at least a minute.

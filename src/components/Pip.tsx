@@ -14,6 +14,8 @@ const INK = "#2a2340";
 const LEAVES = [
   { cx: 50, cy: 12, rx: 8, ry: 4, angle: 25 },
   { cx: 69, cy: 20, rx: 7, ry: 3.5, angle: -15 },
+  // Mirrors the one above, a touch lower so it clears the top-left leaf.
+  { cx: 51, cy: 21, rx: 7, ry: 3.5, angle: 15 },
 ];
 
 function Sprout({ leaves }: { leaves: number }) {
