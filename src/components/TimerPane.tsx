@@ -642,10 +642,38 @@ function TaskCard(p: TaskCardProps) {
 /** On a desktop, the tasks finished earlier in this session, under the buttons. */
 function Earlier({ timer, done, categories }: { timer: T.Timer; done: DoneTask[]; categories: Category[] }) {
   const text = t().timer;
+  const listRef = useRef<HTMLUListElement>(null);
+  // A long list scrolls inside the column. It stays pinned to the newest task
+  // until the person scrolls up, even while the layout settles or the window resizes.
+  const pinned = useRef(true);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    // A few pixels of slack for the zoom's fractional sizes.
+    const onScroll = () => {
+      pinned.current = list.scrollTop + list.clientHeight >= list.scrollHeight - 4;
+    };
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) list.scrollTop = list.scrollHeight;
+    });
+    list.addEventListener("scroll", onScroll);
+    observer.observe(list);
+    return () => {
+      list.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+    };
+  }, []);
+  // A task just finished is the one to show.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    pinned.current = true;
+    list.scrollTop = list.scrollHeight;
+  }, [done.length]);
   return (
     <div className="earlier desk-only">
       <span className="earlier-label">{text.earlierThisSession}</span>
-      <ul>
+      <ul ref={listRef}>
         {done.map((d, i) => {
           const start = i === 0 ? currentTaskStart(timer, []) : done[i - 1].endedAt;
           const c = categories.find((x) => x.id === d.categoryId);
