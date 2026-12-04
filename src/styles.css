@@ -3774,6 +3774,29 @@ select.select-pill {
     max-width: min(600px, 100%);
   }
 
+  /* The session column fits the stage; only "Earlier this session" gives way and scrolls. */
+  .stage-side {
+    align-self: stretch;
+    min-height: 0;
+    justify-content: safe center;
+  }
+
+  .stage-side > * {
+    flex-shrink: 0;
+  }
+
+  .stage-side > .earlier {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  .stage-side .earlier ul {
+    min-height: 0;
+    overflow-y: auto;
+    margin-right: -10px;
+    padding-right: 10px;
+  }
+
   .ribbon {
     padding: 12px 20px 12px;
   }
