@@ -677,10 +677,11 @@ function Earlier({ timer, done, categories }: { timer: T.Timer; done: DoneTask[]
         {done.map((d, i) => {
           const start = i === 0 ? currentTaskStart(timer, []) : done[i - 1].endedAt;
           const c = categories.find((x) => x.id === d.categoryId);
+          const name = d.intention || c?.name || t().focus;
           return (
             <li key={d.endedAt}>
               <span className="dot" style={{ background: soft(c?.color ?? "#f4a988") }} />
-              <span className="earlier-name">{d.intention || c?.name || t().focus}</span>
+              <span className="earlier-name" title={name}>{name}</span>
               <span className="earlier-time">
                 {timeSpan(start, d.endedAt)} · {formatDuration(d.focusedMs)}
               </span>
