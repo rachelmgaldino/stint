@@ -3781,6 +3781,13 @@ select.select-pill {
     justify-content: safe center;
   }
 
+  /* A fixed width with room for long task names, which end in "…" instead of
+     widening the column; it shrinks in a narrow window. */
+  .focus-stage .stage-side {
+    flex-basis: 560px;
+    min-width: 0;
+  }
+
   .stage-side > * {
     flex-shrink: 0;
   }
