@@ -17,9 +17,11 @@ name: Release
 # No loops: the "chore(release): vX.Y.Z" commit is pushed straight to main by the workflow,
 # not merged through a PR, so it never starts this workflow again.
 on:
-  # pull_request_target so the run has the secrets and a write token. It only
-  # ever checks out main, never the PR's own code.
-  pull_request_target:
+  # pull_request, not pull_request_target, which GitHub blocks on public repositories
+  # since December 2026. A PR from a branch of this repository gets the secrets and a
+  # write token on this event, as the PR test builds in build.yml do; one from a fork
+  # doesn't, so it can't release. The run only ever checks out main, never the PR's code.
+  pull_request:
     types: [closed]
     branches: [main]
 
