@@ -154,6 +154,8 @@ struct Inner {
     /// The main window is minimized or hidden in the tray.
     away: bool,
     on_top: bool,
+    /// Screenshots and screen sharing leave the window out.
+    content_protected: bool,
     style: Style,
     /// Showing the category and buttons (pointer on it) rather than resting.
     open: bool,
@@ -474,6 +476,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) {
         .minimizable(false)
         .skip_taskbar(true)
         .always_on_top(true)
+        .content_protected(true)
         .focused(false)
         .visible(false)
         .build();
@@ -618,6 +621,7 @@ fn apply<R: Runtime>(app: &AppHandle<R>, s: &mut Inner) {
     }
     let Some(w) = app.get_webview_window(LABEL) else { return };
     let _ = w.set_always_on_top(s.on_top);
+    let _ = w.set_content_protected(s.content_protected);
     if w.is_visible().unwrap_or(false) {
         return;
     }
@@ -777,10 +781,18 @@ fn follow_pill<R: Runtime>(app: &AppHandle<R>, w: &WebviewWindow<R>, s: &mut Inn
 }
 
 /// The main window says whether a session runs (and the feature is on),
-/// whether the timer stays above other apps, and which style it has. A new
-/// style closes the shelf and re-places the window right away.
+/// whether the timer stays above other apps, whether screenshots and screen
+/// sharing leave it out, and which style it has. A new style closes the shelf
+/// and re-places the window right away.
 #[tauri::command]
-pub fn float_config(app: AppHandle, float: State<Float>, active: bool, on_top: bool, style: String) {
+pub fn float_config(
+    app: AppHandle,
+    float: State<Float>,
+    active: bool,
+    on_top: bool,
+    content_protected: bool,
+    style: String,
+) {
     let mut s = float.0.lock().unwrap();
     let style = Style::parse(&style);
     let changed = s.style != style;
@@ -790,6 +802,7 @@ pub fn float_config(app: AppHandle, float: State<Float>, active: bool, on_top: b
     s.style = style;
     s.active = active;
     s.on_top = on_top;
+    s.content_protected = content_protected;
     apply(&app, &mut s);
     if !changed {
         return;

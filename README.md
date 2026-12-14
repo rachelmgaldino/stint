@@ -19,7 +19,7 @@ I plan my day in focus sessions: say what I'm about to do, run a timer, note how
 - Sessions and breaks keep counting into overtime until you end them, so stopping is always a choice
 - Short and long breaks: the long one comes once enough focus has piled up close together, and time away as long as a long break starts the count over
 - Reminders: a heads-up before the end, a presence sound during focus, and nudges when a session, a break or a pause runs too long
-- A floating timer, as a round bubble or a pill at the top of the screen, while Stint is minimized or in the tray
+- A floating timer, as a round bubble or a pill at the top of the screen, while Stint is minimized or in the tray, hidden from screenshots and screen sharing unless you turn that off
 - A short reflection afterwards (what got done, how it felt), which can be switched off
 - Add or edit past sessions and breaks by hand, and move the start of a running session if you started the timer late
 - Analytics by day, week and month: a timeline of the day with notes and breaks, focus by category and task, and change from the previous period

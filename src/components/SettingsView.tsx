@@ -601,6 +601,13 @@ export function SettingsView(p: Props) {
                       checked={settings.floatOnTop}
                       onChange={(v) => set("floatOnTop", v)}
                     />
+                    <Switch
+                      sub
+                      label={text.floatHide}
+                      hint={text.floatHideHint}
+                      checked={settings.floatProtected}
+                      onChange={(v) => set("floatProtected", v)}
+                    />
                     <div className="row sub-row">
                       <span>{settings.floatStyle === "pill" ? text.floatResetPill : text.floatReset}</span>
                       <MiniButton label={text.floatReset2} onClick={resetFloat} />

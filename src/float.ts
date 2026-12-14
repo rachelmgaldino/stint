@@ -52,10 +52,15 @@ export function isFloatWindow(): boolean {
 
 /**
  * Keeps the floating timer in step with the main window: whether it may show,
- * whether it stays on top, and what it draws. Clicks on it come back through
- * `onAction`.
+ * whether it stays on top, whether screenshots and screen sharing leave it
+ * out, and what it draws. Clicks on it come back through `onAction`.
  */
-export function useFloatTimer(state: FloatState, enabled: boolean, onAction: (a: FloatAction) => void): void {
+export function useFloatTimer(
+  state: FloatState,
+  enabled: boolean,
+  contentProtected: boolean,
+  onAction: (a: FloatAction) => void,
+): void {
   const latest = useRef(state);
   latest.current = state;
   const handler = useRef(onAction);
@@ -64,8 +69,8 @@ export function useFloatTimer(state: FloatState, enabled: boolean, onAction: (a:
 
   useEffect(() => {
     if (!isTauri()) return;
-    invoke("float_config", { active, onTop: state.onTop, style: state.style }).catch(() => {});
-  }, [active, state.onTop, state.style]);
+    invoke("float_config", { active, onTop: state.onTop, contentProtected, style: state.style }).catch(() => {});
+  }, [active, state.onTop, contentProtected, state.style]);
 
   useEffect(() => {
     if (!isTauri()) return;
