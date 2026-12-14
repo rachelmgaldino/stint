@@ -57,7 +57,7 @@ I plan my day in focus sessions: say what I'm about to do, run a timer, note how
 - **Desktop shell:** Tauri 2 and Rust (tray, notifications, single instance, floating window, save dialog, signed self-updates, OAuth with `reqwest`, `keyring`, `sha2`)
 - **Interface:** React 19 and TypeScript, built with Vite; plain CSS with custom properties for the four looks and their themes
 - **Data:** SQLite through `tauri-plugin-sql`
-- **Tests:** Vitest for timer, dial, date, analytics, calendar, alarm, break, task, report and update logic; Rust unit tests for PKCE and the OAuth redirect parser
+- **Tests:** Vitest for timer, dial, date, analytics, calendar, alarm, break, task, report and update logic; Playwright end-to-end tests that run the interface in Chromium with the desktop shell faked; Rust unit tests for PKCE and the OAuth redirect parser
 - **CI:** GitHub Actions tests and builds the Windows installer on every push to main and every pull request, attaches a test installer to pull requests from this repo, publishes a versioned GitHub Release (with a version bump) of everything merged since the last one each time a pull request is merged, and deploys the web demo to GitHub Pages
 
 ## Running it locally
@@ -75,6 +75,7 @@ npm install
 npm run dev           # the interface in a browser, data kept in localStorage
 npm run tauri dev     # the desktop app with hot reload
 npm test              # unit tests
+npm run test:e2e      # end-to-end tests in Chromium (first: npx playwright install chromium)
 npm run tauri build   # Windows installer in src-tauri/target/release/bundle
 ```
 
