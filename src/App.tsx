@@ -689,7 +689,7 @@ export default function App() {
       past,
     ],
   );
-  useFloatTimer(floatState, settings.floatTimer, (action: FloatAction) => {
+  useFloatTimer(floatState, settings.floatTimer, settings.floatProtected, (action: FloatAction) => {
     if (typeof action === "object") {
       if ("rename" in action) setLive((l) => ({ ...l, intention: action.rename }));
       else nextTask(action.next, live.categoryId, action.at);

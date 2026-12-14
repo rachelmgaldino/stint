@@ -87,6 +87,8 @@ export type Settings = {
   floatTimer: boolean;
   /** Keep the floating timer above other apps (the pin on the pill). */
   floatOnTop: boolean;
+  /** Keep the floating timer out of screenshots and screen sharing. */
+  floatProtected: boolean;
   /** Which floating timer shows: the round bubble or the pill at the top of the screen. */
   floatStyle: FloatStyle;
 };
@@ -145,6 +147,7 @@ export const defaultSettings: Settings = {
   testBuilds: false,
   floatTimer: true,
   floatOnTop: true,
+  floatProtected: true,
   floatStyle: "bubble",
   calendar: { syncSessions: false, syncBreaks: false, skipCategories: [], targetId: null, syncSince: 0, showEvents: false, hidden: [] },
 };
