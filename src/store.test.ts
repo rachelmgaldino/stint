@@ -31,6 +31,13 @@ describe("withDefaults", () => {
     expect([kept.look, kept.language, kept.theme, kept.floatStyle]).toEqual(["riso", "pt-BR", "dark", "pill"]);
   });
 
+  it("hides the floating timer from screenshots unless the saved settings say otherwise", () => {
+    expect(defaultSettings.floatProtected).toBe(true);
+    expect(withDefaults({ floatOnTop: false }).floatProtected).toBe(true);
+    expect(withDefaults({ floatProtected: false }).floatProtected).toBe(false);
+    expect(withDefaults({ floatProtected: "no" }).floatProtected).toBe(true);
+  });
+
   it("checks the calendar settings the same way", () => {
     expect(withDefaults({ calendar: null }).calendar).toEqual(defaultSettings.calendar);
     const c = withDefaults({ calendar: { targetId: 5, syncSessions: "yes", hidden: "work", skipCategories: [2] } }).calendar;
