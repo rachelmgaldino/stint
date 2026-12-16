@@ -4106,6 +4106,19 @@ select.select-pill {
   color: var(--text);
 }
 
+/*
+ * Marks the wave's build, main plus several pull requests, apart from one
+ * pull request's, with the dashed outline of the title bar's test tag.
+ */
+.test-build-wave {
+  margin-right: 8px;
+  padding: 0 8px;
+  border: 2px dashed var(--peri);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .test-build .hint {
   display: flex;
   align-items: center;

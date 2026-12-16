@@ -7,7 +7,8 @@ name: Release
 # doesn't count), tags it, builds the Windows installer and publishes "Stint vX.Y.Z"
 # as the latest release, with notes listing the PRs merged since then.
 # A run with nothing new stops without releasing. After publishing, it starts a
-# rebuild of the open PRs' test builds on the new main (the rebuild job).
+# rebuild of the open PRs' test builds, and of the wave's, on the new main (the
+# rebuild job).
 #
 # The release also carries latest.json, which installed copies of Stint read to
 # update themselves (Settings > Updates). The installer is signed with the key
@@ -217,7 +218,8 @@ jobs:
   # main, started with a workflow_dispatch: unlike a push, that event starts a
   # run even when this run's token sends it. A rebuild has the secrets, so only
   # the owner's own PRs from this repository get one (Build checks this too),
-  # and a PR into another branch isn't built on main.
+  # and a PR into another branch isn't built on main. The wave's build
+  # (wave.yml) is started the same way after every release.
   rebuild:
     needs: publish
     runs-on: ubuntu-latest
@@ -254,3 +256,9 @@ jobs:
               echo "::warning::PR #$pr's test build couldn't be rebuilt; the error is above."
             fi
           done
+          # wave.yml finds the wave's PRs itself. With none, it removes a wave
+          # pre-release left behind: a PR that conflicts with main starts no
+          # runs, so closing it or removing its label doesn't.
+          if ! gh workflow run wave.yml --ref main; then
+            echo "::warning::The wave's test build couldn't be rebuilt; the error is above."
+          fi

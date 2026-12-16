@@ -692,10 +692,10 @@ export function SettingsView(p: Props) {
   );
 }
 
-/** "Stint 1.4.3", or "Stint · PR #49 test" on a test build. */
+/** "Stint 1.4.3", or "Stint · PR #49 test" (or "Stint · wave test") on a test build. */
 function versionName(v: string): string {
-  const pr = testOf(v);
-  return pr === null ? t().settings.version(v) : t().settings.versionTest(pr);
+  const test = testOf(v);
+  return test === null ? t().settings.version(v) : t().settings.versionTest(test);
 }
 
 function UpdatesCard({
@@ -733,11 +733,11 @@ function UpdatesCard({
         : state.phase === "available"
           ? offerText(state, current)
           : state.phase === "waiting"
-            ? text.updateWaiting(state.pr, state.release)
+            ? text.updateWaiting(state.test, state.release)
             : state.phase === "merged"
               ? text.updateMerged(state.pr)
               : state.phase === "downloading"
-                ? text.updateDownloading(state.test !== null ? `PR #${state.test}` : state.version, pct)
+                ? text.updateDownloading(typeof state.test === "number" ? `PR #${state.test}` : state.version, pct)
                 : state.phase === "installing"
                   ? text.updateInstalling
                   : state.phase === "failed"
@@ -797,17 +797,25 @@ function UpdatesCard({
             tests.map((b, i) => {
               const when = Date.parse(b.built);
               return (
-                <div key={b.pr} className="test-build">
+                <div key={b.test} className="test-build">
                   <span>
                     <span className="test-build-title">
-                      <button
-                        type="button"
-                        className="test-build-pr"
-                        title={text.openPullRequest}
-                        onClick={() => openPullRequest(b.pr)}
-                      >
-                        #{b.pr}
-                      </button>
+                      {b.test === "wave" && (
+                        <span className="test-build-wave" title={text.waveHint}>
+                          {text.wave}
+                        </span>
+                      )}
+                      {b.prs.map((pr) => (
+                        <button
+                          key={pr}
+                          type="button"
+                          className="test-build-pr"
+                          title={text.openPullRequest}
+                          onClick={() => openPullRequest(pr)}
+                        >
+                          #{pr}
+                        </button>
+                      ))}
                       {b.title}
                     </span>
                     <span className="hint">
@@ -823,7 +831,7 @@ function UpdatesCard({
                     <button
                       className="soft-button small"
                       disabled={working || updater.checking}
-                      onClick={() => updater.installTest(b.pr)}
+                      onClick={() => updater.installTest(b.test)}
                     >
                       {text.installTest}
                     </button>

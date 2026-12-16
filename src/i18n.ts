@@ -2,12 +2,17 @@
 // language is set once per render by App, so anything (components, the tray,
 // notifications, calendar events) reads the current one through `t()`.
 
+import type { Test } from "./updates";
+
 export type Language = "en" | "pt-BR";
 
 export const languages: { id: Language; name: string }[] = [
   { id: "en", name: "English" },
   { id: "pt-BR", name: "Português (Brasil)" },
 ];
+
+/** A test build as English names it inside a sentence: "PR #87", or "wave". */
+const testName = (test: Test) => (test === "wave" ? "wave" : `PR #${test}`);
 
 const en = {
   loading: "Loading…",
@@ -27,11 +32,13 @@ const en = {
     ready: (v: string) => `Update to ${v}`,
     hint: "A new version of Stint is ready. Click to install it; Stint closes and opens again.",
     updating: (pct: number | null) => (pct === null ? "Updating…" : `Updating… ${pct}%`),
-    readyTest: (pr: number) => `Update PR #${pr}`,
+    readyTest: (test: Test) => `Update ${testName(test)}`,
     back: (v: string) => `Back to ${v}`,
-    test: (pr: number) => `PR #${pr} test`,
-    testHint: (pr: number) =>
-      `You're on the test build of pull request #${pr}. Click to open it on GitHub. Turn off Test builds in Settings to go back to the released version.`,
+    test: (test: Test) => (test === "wave" ? "Wave test" : `PR #${test} test`),
+    testHint: (test: Test) =>
+      test === "wave"
+        ? "You're on the wave's test build: main plus the open pull requests labelled wave. Click to see them on GitHub. Turn off Test builds in Settings to go back to the released version."
+        : `You're on the test build of pull request #${test}. Click to open it on GitHub. Turn off Test builds in Settings to go back to the released version.`,
   },
   tray: {
     idle: "Stint: not running",
@@ -471,13 +478,14 @@ const en = {
     autoUpdates: "Check automatically",
     autoUpdatesHint: "When Stint opens and every few hours. Nothing installs until you click.",
     updateKeeps: "Updating keeps your sessions, settings and a running timer.",
-    versionTest: (pr: number) => `Stint · PR #${pr} test`,
-    updateAvailableTest: (pr: number) => `A newer PR #${pr} test build is ready.`,
+    versionTest: (test: Test) => `Stint · ${testName(test)} test`,
+    updateAvailableTest: (test: Test) => `A newer ${testName(test)} test build is ready.`,
     updateBack: (v: string) => `Stint ${v} is the released version, the one this test build was made on.`,
-    updateLeave: (v: string, pr: number) =>
-      `Stint ${v} is out, the released version. Updating leaves the PR #${pr} test build.`,
-    updateLatestTest: (pr: number) => `You have the newest PR #${pr} test build.`,
-    updateWaiting: (pr: number, v: string | null) => `Waiting for a new PR #${pr} build${v ? ` on Stint ${v}` : ""}.`,
+    updateLeave: (v: string, test: Test) =>
+      `Stint ${v} is out, the released version. Updating leaves the ${testName(test)} test build.`,
+    updateLatestTest: (test: Test) => `You have the newest ${testName(test)} test build.`,
+    updateWaiting: (test: Test, v: string | null) =>
+      `Waiting for a new ${testName(test)} build${v ? ` on Stint ${v}` : ""}.`,
     updateInRelease: (pr: number, v: string) => `PR #${pr} is in Stint ${v}.`,
     updateMerged: (pr: number) => `PR #${pr} was merged. Its release is on the way.`,
     updateClosed: (pr: number) => `PR #${pr} was closed without merging.`,
@@ -492,6 +500,8 @@ const en = {
     installTest: "Install",
     installed: "Installed",
     openPullRequest: "Open the pull request on GitHub",
+    wave: "Wave",
+    waveHint: "Main plus the open pull requests labelled wave, built together.",
     rhythm: "Focus & breaks",
     rhythmSummary: (focus: number, short: number, long: number) => `${focus} min focus · ${short}/${long} min breaks`,
     rhythmIntro: "How long things last and what the big button does.",
@@ -529,6 +539,9 @@ const en = {
 
 export type Strings = typeof en;
 
+/** "do PR #87" or "da wave": whose test build it is, in Portuguese. */
+const whoseTest = (test: Test) => (test === "wave" ? "da wave" : `do PR #${test}`);
+
 const ptBR: Strings = {
   loading: "Carregando…",
   openFailed: (why) => `O Stint não conseguiu abrir os dados salvos. (${why})`,
@@ -547,11 +560,13 @@ const ptBR: Strings = {
     ready: (v) => `Atualizar para ${v}`,
     hint: "Uma versão nova do Stint está pronta. Clique para instalar; o Stint fecha e abre de novo.",
     updating: (pct) => (pct === null ? "Atualizando…" : `Atualizando… ${pct}%`),
-    readyTest: (pr) => `Atualizar PR #${pr}`,
+    readyTest: (test) => (test === "wave" ? "Atualizar wave" : `Atualizar PR #${test}`),
     back: (v) => `Voltar para ${v}`,
-    test: (pr) => `Teste PR #${pr}`,
-    testHint: (pr) =>
-      `Você está na versão de teste do PR #${pr}. Clique para abrir no GitHub. Desligue Versões de teste nos Ajustes para voltar à versão lançada.`,
+    test: (test) => (test === "wave" ? "Teste da wave" : `Teste PR #${test}`),
+    testHint: (test) =>
+      test === "wave"
+        ? "Você está na versão de teste da wave: a main com os PRs abertos marcados com wave. Clique para vê-los no GitHub. Desligue Versões de teste nos Ajustes para voltar à versão lançada."
+        : `Você está na versão de teste do PR #${test}. Clique para abrir no GitHub. Desligue Versões de teste nos Ajustes para voltar à versão lançada.`,
   },
   tray: {
     idle: "Stint: parado",
@@ -988,12 +1003,12 @@ const ptBR: Strings = {
     autoUpdates: "Procurar sozinho",
     autoUpdatesHint: "Quando o Stint abre e a cada poucas horas. Nada é instalado até você clicar.",
     updateKeeps: "Atualizar mantém suas sessões, ajustes e o timer que estiver rodando.",
-    versionTest: (pr) => `Stint · teste do PR #${pr}`,
-    updateAvailableTest: (pr) => `Um teste mais novo do PR #${pr} está pronto.`,
+    versionTest: (test) => `Stint · teste ${whoseTest(test)}`,
+    updateAvailableTest: (test) => `Um teste mais novo ${whoseTest(test)} está pronto.`,
     updateBack: (v) => `O Stint ${v} é a versão lançada, a que serviu de base para este teste.`,
-    updateLeave: (v, pr) => `Saiu o Stint ${v}, a versão lançada. Atualizar sai do teste do PR #${pr}.`,
-    updateLatestTest: (pr) => `Você está no teste mais novo do PR #${pr}.`,
-    updateWaiting: (pr, v) => `Esperando um teste novo do PR #${pr}${v ? ` no Stint ${v}` : ""}.`,
+    updateLeave: (v, test) => `Saiu o Stint ${v}, a versão lançada. Atualizar sai do teste ${whoseTest(test)}.`,
+    updateLatestTest: (test) => `Você está no teste mais novo ${whoseTest(test)}.`,
+    updateWaiting: (test, v) => `Esperando um teste novo ${whoseTest(test)}${v ? ` no Stint ${v}` : ""}.`,
     updateInRelease: (pr, v) => `O PR #${pr} está no Stint ${v}.`,
     updateMerged: (pr) => `O PR #${pr} foi mesclado. A versão com ele está a caminho.`,
     updateClosed: (pr) => `O PR #${pr} foi fechado sem ser mesclado.`,
@@ -1008,6 +1023,8 @@ const ptBR: Strings = {
     installTest: "Instalar",
     installed: "Instalada",
     openPullRequest: "Abrir o PR no GitHub",
+    wave: "Wave",
+    waveHint: "A main com os PRs abertos marcados com wave, numa versão só.",
     rhythm: "Foco e pausas",
     rhythmSummary: (focus, short, long) => `${focus} min de foco · pausas de ${short}/${long} min`,
     rhythmIntro: "Quanto tudo dura e o que o botão grande faz.",
