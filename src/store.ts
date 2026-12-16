@@ -32,6 +32,11 @@ export type SessionRecord = {
   partOf?: number | null;
 };
 
+/** A Google Calendar event, with the calendar it is in. */
+export type EventRef = { calendarId: string; eventId: string };
+
+const refKey = (e: EventRef) => `${e.calendarId}/${e.eventId}`;
+
 export const themes = ["system", "light", "dark"] as const;
 export type Theme = (typeof themes)[number];
 
@@ -224,6 +229,8 @@ async function readSettings(saved: unknown, save: (s: Settings) => Promise<void>
 
 export interface Store {
   categories(): Promise<Category[]>;
+  /** Every category, removed ones too, for the calendar events of past sessions. */
+  allCategories(): Promise<Category[]>;
   addCategory(name: string, color: string): Promise<Category>;
   updateCategory(c: Category): Promise<void>;
   removeCategory(id: number): Promise<void>;
@@ -239,7 +246,16 @@ export interface Store {
   sessionsPartOf(partOf: number): Promise<SessionRecord[]>;
   /** Sessions started since `since` that have no calendar event yet, leaving out ones made from an event. */
   unsynced(since: number): Promise<SessionRecord[]>;
-  setGoogleEvent(id: number, calendarId: string | null, eventId: string | null): Promise<void>;
+  /** The records whose calendar event another record has too, first started first. Records with an event and no calendar are left out. */
+  sharingEvents(): Promise<SessionRecord[]>;
+  /** Saves the calendar event of each record in one write, so all of them or none. */
+  setGoogleEvents(list: { id: number; calendarId: string | null; eventId: string | null }[]): Promise<void>;
+  /** Lists calendar events to delete once no record has them. */
+  addEventsToDelete(list: EventRef[]): Promise<void>;
+  /** The listed events that no record has, ready to delete. */
+  eventsToDelete(): Promise<EventRef[]>;
+  /** Takes deleted events off the list. */
+  dropEventsToDelete(list: EventRef[]): Promise<void>;
   /** `unreadable`: the saved settings couldn't be read at all, so the defaults were saved over them. */
   settings(): Promise<LoadedSettings>;
   saveSettings(s: Settings): Promise<void>;
@@ -287,6 +303,16 @@ function valuesOf(rows: unknown[][]): [string, unknown[]] {
   return [rows.map((r) => `(${r.map(() => `$${++n}`).join(", ")})`).join(", "), rows.flat()];
 }
 
+/** "$1, $2, $3" for a list of `n` parameters. */
+const params = (n: number) => Array.from({ length: n }, (_, i) => `$${i + 1}`).join(", ");
+
+// The events to delete are rows of the settings table, one per event, so the
+// list needs no table of its own.
+const deleteKey = "delete-event:";
+
+const isRef = (e: unknown): e is EventRef =>
+  !!e && typeof e === "object" && typeof (e as EventRef).calendarId === "string" && typeof (e as EventRef).eventId === "string";
+
 // The tables are created by the migrations in src-tauri/src/lib.rs.
 // The plugin runs each call on any free connection of a pool, so a BEGIN and a
 // COMMIT sent as separate calls may not share one: a write that must save several
@@ -299,6 +325,7 @@ async function sqliteStore(): Promise<Store> {
       db.select<Category[]>(
         "SELECT id, name, color FROM categories WHERE archived = 0 ORDER BY position, id",
       ),
+    allCategories: () => db.select<Category[]>("SELECT id, name, color FROM categories ORDER BY position, id"),
     async addCategory(name, color) {
       // New categories go to the end of the list.
       const r = await db.execute(
@@ -391,12 +418,55 @@ async function sqliteStore(): Promise<Store> {
       );
       return rows.map(fromRow);
     },
-    async setGoogleEvent(id, calendarId, eventId) {
-      await db.execute("UPDATE sessions SET google_calendar_id = $1, google_event_id = $2 WHERE id = $3", [
-        calendarId,
-        eventId,
-        id,
-      ]);
+    async sharingEvents() {
+      const rows = await db.select<SessionRow[]>(
+        `SELECT * FROM sessions WHERE google_event_id IN
+           (SELECT google_event_id FROM sessions WHERE google_event_id IS NOT NULL AND google_calendar_id IS NOT NULL
+            GROUP BY google_event_id HAVING COUNT(*) > 1)
+         ORDER BY started_at`,
+      );
+      return rows.map(fromRow);
+    },
+    async setGoogleEvents(list) {
+      if (!list.length) return;
+      const [rows, values] = valuesOf(list.map((e) => [e.id, e.calendarId, e.eventId]));
+      await db.execute(
+        `WITH v (id, calendar_id, event_id) AS (VALUES ${rows})
+         UPDATE sessions SET google_calendar_id = v.calendar_id, google_event_id = v.event_id FROM v WHERE sessions.id = v.id`,
+        values,
+      );
+    },
+    async addEventsToDelete(list) {
+      if (!list.length) return;
+      const [rows, values] = valuesOf(list.map((e) => [deleteKey + refKey(e), JSON.stringify(e)]));
+      await db.execute(`INSERT OR IGNORE INTO settings (key, value) VALUES ${rows}`, values);
+    },
+    async eventsToDelete() {
+      const rows = await db.select<{ value: string }[]>("SELECT value FROM settings WHERE key LIKE $1", [`${deleteKey}%`]);
+      const listed = rows
+        .map((r) => {
+          try {
+            return JSON.parse(r.value) as unknown;
+          } catch {
+            return null;
+          }
+        })
+        .filter(isRef);
+      if (!listed.length) return [];
+      const ids = listed.map((e) => e.eventId);
+      const used = await db.select<{ id: string }[]>(
+        `SELECT DISTINCT google_event_id AS id FROM sessions WHERE google_event_id IN (${params(ids.length)})`,
+        ids,
+      );
+      const kept = new Set(used.map((r) => r.id));
+      return listed.filter((e) => !kept.has(e.eventId));
+    },
+    async dropEventsToDelete(list) {
+      if (!list.length) return;
+      await db.execute(
+        `DELETE FROM settings WHERE key IN (${params(list.length)})`,
+        list.map((e) => deleteKey + refKey(e)),
+      );
     },
     async settings() {
       const rows = await db.select<{ value: string }[]>(
@@ -421,7 +491,7 @@ async function sqliteStore(): Promise<Store> {
   return store;
 }
 
-type Saved = { categories: (Category & { archived?: boolean })[]; sessions: SessionRecord[]; settings: Settings };
+type Saved = { categories: (Category & { archived?: boolean })[]; sessions: SessionRecord[]; settings: Settings; toDelete?: EventRef[] };
 
 const seedCategories: Category[] = [
   { id: 1, name: "Work", color: "#e8594f" },
@@ -463,6 +533,9 @@ function browserStore(): Store {
   const store: Store = {
     async categories() {
       return load().categories.filter((c) => !c.archived);
+    },
+    async allCategories() {
+      return load().categories.map(({ id, name, color }) => ({ id, name, color }));
     },
     async addCategory(name, color) {
       const d = load();
@@ -524,9 +597,36 @@ function browserStore(): Store {
         .sessions.filter((s) => s.startedAt >= since && !s.googleEventId && !s.fromEvent)
         .sort((a, b) => a.startedAt - b.startedAt);
     },
-    async setGoogleEvent(id, calendarId, eventId) {
+    async sharingEvents() {
+      const all = load().sessions;
+      const count = new Map<string, number>();
+      for (const s of all) if (s.googleEventId && s.googleCalendarId) count.set(s.googleEventId, (count.get(s.googleEventId) ?? 0) + 1);
+      return all.filter((s) => s.googleEventId && count.get(s.googleEventId)! > 1).sort((a, b) => a.startedAt - b.startedAt);
+    },
+    async setGoogleEvents(list) {
       const d = load();
-      d.sessions = d.sessions.map((x) => (x.id === id ? { ...x, googleCalendarId: calendarId, googleEventId: eventId } : x));
+      const set = new Map(list.map((e) => [e.id, e]));
+      d.sessions = d.sessions.map((x) => {
+        const e = set.get(x.id);
+        return e ? { ...x, googleCalendarId: e.calendarId, googleEventId: e.eventId } : x;
+      });
+      save(d);
+    },
+    async addEventsToDelete(list) {
+      const d = load();
+      const known = new Set((d.toDelete ?? []).map(refKey));
+      d.toDelete = [...(d.toDelete ?? []), ...list.filter((e) => !known.has(refKey(e)))];
+      save(d);
+    },
+    async eventsToDelete() {
+      const d = load();
+      const used = new Set(d.sessions.map((s) => s.googleEventId));
+      return (d.toDelete ?? []).filter((e) => !used.has(e.eventId));
+    },
+    async dropEventsToDelete(list) {
+      const d = load();
+      const gone = new Set(list.map(refKey));
+      d.toDelete = (d.toDelete ?? []).filter((e) => !gone.has(refKey(e)));
       save(d);
     },
     async settings() {

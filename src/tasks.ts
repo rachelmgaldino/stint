@@ -81,18 +81,12 @@ export function joinParts(list: SessionRecord[]): SessionRecord[] {
   return [...byKey.values()];
 }
 
-/** The tasks of the session `s` belongs to, in order: just `s` when it had one. */
-export function partsOf(s: SessionRecord, list: SessionRecord[]): SessionRecord[] {
-  if (s.partOf == null) return [s];
-  const parts = list.filter((o) => o.partOf === s.partOf && o.kind === s.kind);
-  return (parts.some((o) => o.id === s.id) ? parts : [...parts, s]).sort((a, b) => a.startedAt - b.startedAt);
-}
-
 /**
  * Splits a saved focus record in two at the minute `at`, for a task switch
- * that wasn't marked with Next task. The second part is new (id 0). Both are
- * linked to the session the record belongs to, and share its focus time by
- * how long each ran, so pauses come off both. Each keeps at least a minute.
+ * that wasn't marked with Next task. The second part is new (id 0), with no
+ * calendar event yet. Both are linked to the session the record belongs to,
+ * and share its focus time by how long each ran, so pauses come off both.
+ * Each keeps at least a minute.
  */
 export function splitRecord(s: SessionRecord, at: number, intention: string, categoryId: number | null): [SessionRecord, SessionRecord] {
   const when = Math.min(Math.max(at, s.startedAt + MIN), s.endedAt - MIN);
@@ -111,8 +105,8 @@ export function splitRecord(s: SessionRecord, at: number, intention: string, cat
       plannedMs: s.endedAt - when,
       reflection: "",
       partOf,
-      googleEventId: s.googleEventId,
-      googleCalendarId: s.googleCalendarId,
+      googleEventId: null,
+      googleCalendarId: null,
     },
   ];
 }

@@ -10,7 +10,6 @@ import {
   isNextTask,
   joinParts,
   moveSwitch,
-  partsOf,
   splitRecord,
   taskRecords,
 } from "./tasks";
@@ -97,11 +96,6 @@ describe("putting sessions back together", () => {
     expect(joined).toHaveLength(2);
     expect(joined[0]).toMatchObject({ intention: "A", startedAt: START, endedAt: at(53), focusedMs: 53 * MIN });
   });
-
-  it("lists a session's tasks in order", () => {
-    expect(partsOf(b, all).map((s) => s.intention)).toEqual(["A", "B"]);
-    expect(partsOf(solo, all)).toEqual([solo]);
-  });
 });
 
 describe("moveSwitch", () => {
@@ -130,6 +124,12 @@ describe("splitRecord", () => {
     const [a, b] = splitRecord(whole, at(24), "B", 2);
     expect(a).toMatchObject({ id: whole.id, intention: "A", endedAt: at(24), focusedMs: 20 * MIN, partOf: START });
     expect(b).toMatchObject({ id: 0, intention: "B", categoryId: 2, startedAt: at(24), endedAt: at(60), focusedMs: 30 * MIN, partOf: START });
+  });
+
+  it("leaves the calendar event with the first task, so the new one gets its own", () => {
+    const [a, b] = splitRecord({ ...whole, googleCalendarId: "me@x", googleEventId: "ev1" }, at(24), "B", 2);
+    expect([a.googleCalendarId, a.googleEventId]).toEqual(["me@x", "ev1"]);
+    expect([b.googleCalendarId, b.googleEventId]).toEqual([null, null]);
   });
 
   it("keeps the link of a session that already had several tasks", () => {

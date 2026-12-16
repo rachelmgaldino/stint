@@ -288,6 +288,7 @@ const ENDPOINTS: &[(&str, &str)] = &[
     ("GET", "users/me/calendarList"),
     ("GET", "calendars/*/events"),
     ("POST", "calendars/*/events"),
+    ("GET", "calendars/*/events/*"),
     ("PUT", "calendars/*/events/*"),
     ("DELETE", "calendars/*/events/*"),
 ];
@@ -382,6 +383,7 @@ mod tests {
             ("GET", "/users/me/calendarList?maxResults=250"),
             ("GET", "/calendars/pt-br.brazilian%23holiday%40group.v.calendar.google.com/events?timeMin=2026-11-08T03%3A00%3A00.000Z&singleEvents=true"),
             ("POST", "/calendars/me%40gmail.com/events"),
+            ("GET", "/calendars/me%40gmail.com/events/abc123"),
             ("PUT", "/calendars/me%40gmail.com/events/abc123"),
             ("DELETE", "/calendars/me%40gmail.com/events/abc123"),
         ] {
@@ -398,7 +400,7 @@ mod tests {
         // A method or an endpoint Stint doesn't use.
         assert_eq!(api_url("PATCH", "/calendars/x/events/y"), None);
         assert_eq!(api_url("DELETE", "/calendars/x"), None);
-        assert_eq!(api_url("GET", "/calendars/x/events/y"), None);
+        assert_eq!(api_url("GET", "/calendars/x/events/y/instances"), None);
         assert_eq!(api_url("GET", "//evil.com/calendars/x/events"), None);
         // An empty id.
         assert_eq!(api_url("PUT", "/calendars/x/events/"), None);
