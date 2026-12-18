@@ -42,6 +42,7 @@ type Props = {
   onCategory(id: number): void;
   onIdleKind(k: T.Kind): void;
   onPlannedMin(m: number): void;
+  /** Idle: sets whether the next focus session is in flow. During a focus session: switches it between flow and a countdown. */
   onFlow(on: boolean): void;
   onStart(): void;
   onPause(): void;
@@ -199,6 +200,18 @@ export function TimerPane(p: Props) {
     </div>
   );
 
+  // How a focus session ends: at the length set on the dial, or when you stop. Breaks only have the dial.
+  const modeSwitch = (
+    <div className="segmented round mode-switch" role="group" aria-label={text.endsHow}>
+      <button aria-pressed={!flow} onClick={() => p.onFlow(false)}>
+        <ClockIcon /> {text.timerMode}
+      </button>
+      <button aria-pressed={flow} title={text.flowNote} onClick={() => p.onFlow(true)}>
+        <InfinityIcon /> {text.flow}
+      </button>
+    </div>
+  );
+
   if (active && kind === "focus") {
     // The big button is the one chosen in Settings; the other sits beside it,
     // or under it as a link while paused, when Resume takes its place.
@@ -220,7 +233,10 @@ export function TimerPane(p: Props) {
     const running = timer.status === "running";
     return (
       <section className="stage focus-stage" aria-label={text.focusing}>
-        <div className="stage-dial">{dial(88)}</div>
+        <div className="stage-dial">
+          {dial(88)}
+          {modeSwitch}
+        </div>
         <div className="stage-side">
           <TaskCard
             {...p}
@@ -383,17 +399,7 @@ export function TimerPane(p: Props) {
 
       <section className="card dial-card" aria-label={text.sessionLength}>
         {dial(80)}
-        {/* How the session ends: at the length set on the dial, or when you stop. Breaks only have the dial. */}
-        {kind === "focus" && (
-          <div className="segmented round mode-switch" role="group" aria-label={text.endsHow}>
-            <button aria-pressed={!flow} onClick={() => p.onFlow(false)}>
-              <ClockIcon /> {text.timerMode}
-            </button>
-            <button aria-pressed={flow} title={text.flowNote} onClick={() => p.onFlow(true)}>
-              <InfinityIcon /> {text.flow}
-            </button>
-          </div>
-        )}
+        {kind === "focus" && modeSwitch}
         <p className="hint">{flow ? text.flowHint : text.dialHints[look()]}</p>
       </section>
     </div>

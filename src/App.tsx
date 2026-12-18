@@ -825,7 +825,11 @@ export default function App() {
             }}
             flow={settings.flow}
             onFlow={(flow) => {
-              if (flow !== settings.flow) void updateSettings({ ...settings, flow });
+              // Mid-session the running timer switches; the setting stays the default for the next session.
+              if (timer.status !== "idle") {
+                const n = Date.now();
+                setLive((l) => ({ ...l, timer: flow ? T.toFlow(l.timer, n) : T.toTimer(l.timer, settings.focusMinutes * 60_000, n) }));
+              } else if (flow !== settings.flow) void updateSettings({ ...settings, flow });
             }}
             onStart={() => startTimer(idleKind, plannedMin, idleLong, idleFlow)}
             longBreak={timer.status === "idle" ? idleLong : !!live.long}
