@@ -7,7 +7,9 @@
 //! pre-release of an open pull request. Those carry their own latest.json and a
 //! version like 1.4.4-pr.49.120 (the next patch, the PR and the build), so a
 //! test build counts as newer than the release it was built on and older than
-//! the release that ships it.
+//! the release that ships it. The wave's build, main plus every open pull
+//! request labelled "wave", is one more: the "wave" pre-release, with a
+//! version like 1.4.4-wave.7 (wave.yml).
 
 use semver::Version;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -28,26 +30,52 @@ const STALL: Duration = Duration::from_secs(30);
 #[derive(Default)]
 pub struct Pending(Mutex<Option<Update>>);
 
+/// A test build: a pull request's, which the app names by its number, or the
+/// wave's, which it names "wave".
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum Test {
+    Pr(u32),
+    Wave(Wave),
+}
+
+/// The word "wave", the only other name the app sends for a test build.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Wave {
+    Wave,
+}
+
+impl Test {
+    /// The tag of its pre-release: "pr-49", or "wave".
+    fn tag(self) -> String {
+        match self {
+            Test::Pr(pr) => format!("pr-{pr}"),
+            Test::Wave(_) => "wave".to_string(),
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct Found {
     version: String,
     notes: String,
-    /// The pull request of a test build, None for a released version.
-    test: Option<u32>,
+    /// The test build, None for a released version.
+    test: Option<Test>,
 }
 
-/// Looks for an update. With `test` it looks at that pull request's test build
-/// and offers it whenever it differs from what is installed, so switching
-/// between test builds works both ways. Without it, it looks at the latest
-/// release: newer versions as usual, and from a test build, whatever the
-/// release is, to go back to it.
-async fn find(app: &AppHandle, test: Option<u32>) -> Result<Option<Update>, String> {
+/// Looks for an update. With `test` it looks at that test build and offers it
+/// whenever it differs from what is installed, so switching between test
+/// builds works both ways. Without it, it looks at the latest release: newer
+/// versions as usual, and from a test build, whatever the release is, to go
+/// back to it.
+async fn find(app: &AppHandle, test: Option<Test>) -> Result<Option<Update>, String> {
     // The update it finds downloads with these settings too.
     let mut builder = app
         .updater_builder()
         .configure_client(|client| client.connect_timeout(STALL).read_timeout(STALL));
-    if let Some(pr) = test {
-        let url = format!("https://github.com/{REPO}/releases/download/pr-{pr}/latest.json");
+    if let Some(test) = test {
+        let url = format!("https://github.com/{REPO}/releases/download/{}/latest.json", test.tag());
         builder = builder
             .endpoints(vec![url.parse().map_err(|e: url::ParseError| e.to_string())?])
             .map_err(|e| e.to_string())?
@@ -74,7 +102,7 @@ async fn find(app: &AppHandle, test: Option<u32>) -> Result<Option<Update>, Stri
 pub async fn update_check(
     app: AppHandle,
     pending: State<'_, Pending>,
-    test: Option<u32>,
+    test: Option<Test>,
 ) -> Result<Option<Found>, String> {
     let update = find(&app, test).await?;
     let found = update.as_ref().map(|u| Found {
@@ -95,11 +123,17 @@ pub struct TestBuilds {
     builds: Vec<TestBuild>,
     /// Whether a release's notes list the pull request of the installed test build.
     released: bool,
+    /// Whether the wave's pre-release is up, even when its build is left out
+    /// of `builds`: it stays while any pull request carries the label.
+    wave: bool,
 }
 
 #[derive(Serialize)]
 pub struct TestBuild {
-    pr: u32,
+    test: Test,
+    /// The pull requests in it: its own, or the wave's.
+    prs: Vec<u32>,
+    /// The pull request's title; empty for the wave.
     title: String,
     version: String,
     /// When it was published, as an RFC 3339 time.
@@ -150,6 +184,23 @@ fn links(notes: &str, pr: u32) -> bool {
         .any(|(i, _)| !notes[i + link.len()..].starts_with(|c: char| c.is_ascii_digit()))
 }
 
+/// The pull requests in the wave's build, from the first line of its notes,
+/// which wave.yml writes as "Test build of the wave: #94, #95".
+fn wave_prs(first: &str) -> Vec<u32> {
+    first
+        .split('#')
+        .skip(1)
+        .filter_map(|s| s.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok())
+        .collect()
+}
+
+/// Whether the wave's pre-release is up. wave.yml keeps it, updating it in
+/// place, while any open pull request carries the label, and removes it once
+/// none does, whatever version its build has.
+fn wave_up(releases: &[Release]) -> bool {
+    releases.iter().any(|r| r.prerelease && r.tag_name == "wave")
+}
+
 /// Whether the list shows a test build of `version`: None leaves it out,
 /// Some holds its `before`. A build made before the newest release is left
 /// out unless it is the installed one, which shows with that release.
@@ -162,19 +213,21 @@ fn listed(version: &str, newest: Option<&Version>, installed: &Version) -> Optio
     }
 }
 
-/// The open pull requests' test builds that can update Stint, newest first.
-/// Builds from before test builds were signed have no latest.json and are left
-/// out, and so are builds older than the newest release: a test build is the
-/// next patch after the release it was built on, so once a later release is out
-/// it sorts below it, and installing it would take Stint back. It is offered
-/// again once its pull request is pushed and rebuilt on the newest release.
+/// The open pull requests' test builds that can update Stint, and the wave's,
+/// newest first. Builds from before test builds were signed have no
+/// latest.json and are left out, and so are builds older than the newest
+/// release: a test build is the next patch after the release it was built on,
+/// so once a later release is out it sorts below it, and installing it would
+/// take Stint back. It is offered again once its pull request is pushed and
+/// rebuilt on the newest release.
 /// The installed build stays listed even then, marked with that release, so
 /// the list can say it waits for a new build.
 #[tauri::command]
 pub async fn update_test_builds(app: AppHandle) -> Result<TestBuilds, String> {
     let releases: Vec<Release> = github("releases?per_page=50").await?;
     let installed = &app.package_info().version;
-    // A test build's version (1.10.7-pr.87.3) carries its pull request.
+    // A test build's version (1.10.7-pr.87.3) carries its pull request. The
+    // wave's (1.10.7-wave.4) has none of its own, so `released` stays false.
     let own: Option<u32> = installed
         .pre
         .as_str()
@@ -191,24 +244,30 @@ pub async fn update_test_builds(app: AppHandle) -> Result<TestBuilds, String> {
         .filter(|r| !r.prerelease)
         .filter_map(|r| Version::parse(r.tag_name.strip_prefix('v')?).ok())
         .max();
+    let wave = wave_up(&releases);
     let mut builds: Vec<TestBuild> = releases
         .into_iter()
         .filter(|r| r.prerelease && r.assets.iter().any(|a| a.name == "latest.json"))
         .filter_map(|r| {
-            let pr = r.tag_name.strip_prefix("pr-")?.parse().ok()?;
             let body = r.body.unwrap_or_default();
-            // build.yml writes "Test build of #N: <PR title>" as the first line.
             let first = body.lines().next().unwrap_or_default();
-            let title = first.split_once(": ").map(|(_, t)| t.trim().to_string()).unwrap_or_default();
+            let (test, prs, title) = if r.tag_name == "wave" {
+                (Test::Wave(Wave::Wave), wave_prs(first), String::new())
+            } else {
+                let pr = r.tag_name.strip_prefix("pr-")?.parse().ok()?;
+                // build.yml writes "Test build of #N: <PR title>" as the first line.
+                let title = first.split_once(": ").map(|(_, t)| t.trim().to_string()).unwrap_or_default();
+                (Test::Pr(pr), vec![pr], title)
+            };
             let version = r.assets.iter().find_map(|a| {
                 a.name.strip_suffix("-setup.exe")?.rsplit('_').nth(1).map(str::to_string)
             }).unwrap_or_default();
             let before = listed(&version, newest.as_ref(), installed)?;
-            Some(TestBuild { pr, title, version, built: r.published_at?, before })
+            Some(TestBuild { test, prs, title, version, built: r.published_at?, before })
         })
         .collect();
     builds.sort_by(|a, b| b.built.cmp(&a.built));
-    Ok(TestBuilds { release: newest.map(|n| n.to_string()), builds, released })
+    Ok(TestBuilds { release: newest.map(|n| n.to_string()), builds, released, wave })
 }
 
 #[derive(Deserialize)]
@@ -229,12 +288,17 @@ pub async fn update_pull_state(pr: u32) -> Result<&'static str, String> {
     })
 }
 
-/// Opens a pull request's page on GitHub, from the test tag beside the name.
+/// Opens a pull request's page on GitHub, from the test tag beside the name,
+/// or for the wave, the list of its open pull requests.
 #[tauri::command]
-pub fn open_pull_request(app: AppHandle, pr: u32) -> Result<(), String> {
+pub fn open_pull_request(app: AppHandle, test: Test) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
+    let path = match test {
+        Test::Pr(pr) => format!("pull/{pr}"),
+        Test::Wave(_) => "pulls?q=is%3Apr+is%3Aopen+label%3Awave".to_string(),
+    };
     app.opener()
-        .open_url(format!("https://github.com/{REPO}/pull/{pr}"), None::<&str>)
+        .open_url(format!("https://github.com/{REPO}/{path}"), None::<&str>)
         .map_err(|e| e.to_string())
 }
 
@@ -301,5 +365,45 @@ mod tests {
         // No release yet, or no version to compare: listed.
         assert_eq!(listed("1.10.7-pr.86.1", None, &installed), Some(None));
         assert_eq!(listed("", Some(&newest), &installed), Some(None));
+        // The wave's build follows the same rule.
+        assert_eq!(listed("1.10.8-wave.4", Some(&newest), &installed), Some(None));
+        assert_eq!(listed("1.10.7-wave.3", Some(&newest), &installed), None);
+        let on_wave = Version::parse("1.10.7-wave.3").unwrap();
+        assert_eq!(listed("1.10.7-wave.3", Some(&newest), &on_wave), Some(Some("1.10.7".to_string())));
+    }
+
+    #[test]
+    fn sees_the_wave_up_even_with_its_build_left_out() {
+        let release = |tag: &str, prerelease: bool| -> Release {
+            serde_json::from_value(serde_json::json!({
+                "tag_name": tag, "prerelease": prerelease, "body": null, "published_at": null, "assets": []
+            }))
+            .unwrap()
+        };
+        // Up whatever its version, so a wave build made before the newest release still counts.
+        assert!(wave_up(&[release("v1.10.7", false), release("wave", true)]));
+        assert!(!wave_up(&[release("v1.10.7", false), release("pr-87", true)]));
+        assert!(!wave_up(&[]));
+    }
+
+    #[test]
+    fn reads_the_wave_pull_requests_from_its_notes() {
+        assert_eq!(wave_prs("Test build of the wave: #94, #95"), vec![94, 95]);
+        assert_eq!(wave_prs("Test build of the wave: #94"), vec![94]);
+        assert_eq!(wave_prs(""), Vec::<u32>::new());
+    }
+
+    #[test]
+    fn names_a_test_build_as_the_app_does() {
+        // The app sends a pull request's number, or "wave".
+        assert_eq!(serde_json::from_str::<Test>("87").unwrap(), Test::Pr(87));
+        assert_eq!(serde_json::from_str::<Test>("\"wave\"").unwrap(), Test::Wave(Wave::Wave));
+        assert!(serde_json::from_str::<Test>("\"pr-87\"").is_err());
+        assert!(serde_json::from_str::<Option<Test>>("null").unwrap().is_none());
+        // And reads them back the same way.
+        assert_eq!(serde_json::to_string(&Test::Pr(87)).unwrap(), "87");
+        assert_eq!(serde_json::to_string(&Test::Wave(Wave::Wave)).unwrap(), "\"wave\"");
+        assert_eq!(Test::Pr(87).tag(), "pr-87");
+        assert_eq!(Test::Wave(Wave::Wave).tag(), "wave");
     }
 }

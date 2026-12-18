@@ -1,0 +1,250 @@
+name: Wave
+
+# The wave's test build: main plus every open pull request labelled "wave",
+# merged together and built as one Stint, so a batch of PRs can be tried
+# together before any of them is merged. It is published as the "wave"
+# pre-release, with a version like 1.4.4-wave.7 (the next patch after main,
+# then this workflow's run number, scripts/test-version.mjs) and a latest.json,
+# so Stint lists it as one entry in Settings > Updates > Test builds. Each PR
+# keeps its own test build from build.yml, to find which one broke something.
+#
+# It builds again when a wave PR is opened, pushed, reopened or closed (merged
+# or not), when a PR gets or loses the label, and after every release, which
+# starts it from release.yml. Only the owner's own PRs from this repository
+# count, as in build.yml's rebuilds: the build has the signing key. Once no
+# open PR carries the label, the run removes the pre-release instead.
+#
+# GitHub starts no pull_request run for a PR that conflicts with main, so that
+# PR's pushes, label changes and closing go unseen until the next run: from
+# another wave PR, the next release, or Actions > Wave > Run workflow.
+#
+# A pull_request run reads this file from the PR's merge commit (main plus the
+# PR), or from main once the PR is merged, so another PR starts it only once
+# that merge commit has the file; a manual or release run reads main's.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, closed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# One wave build at a time: a newer start cancels the one running, since it
+# builds the newest state of the wave. A run for anything else (another PR, or
+# another label) gets a group of its own, its run ID, so it cancels nothing;
+# the same test in the plan job's if then skips its jobs.
+concurrency:
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' ||
+    (github.event.pull_request.head.repo.full_name == github.repository &&
+    github.event.pull_request.user.login == github.repository_owner &&
+    (github.event.label.name == 'wave' ||
+    (!github.event.label && contains(github.event.pull_request.labels.*.name, 'wave')))))
+    && 'wave' || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  # Finds the wave and checks that its PRs merge into main together.
+  plan:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner &&
+      (github.event.label.name == 'wave' ||
+      (!github.event.label && contains(github.event.pull_request.labels.*.name, 'wave'))))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    outputs:
+      base: ${{ steps.merge.outputs.base }}
+      prs: ${{ steps.merge.outputs.prs }}
+      heads: ${{ steps.merge.outputs.heads }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - id: merge
+        name: Merge the wave's pull requests into main
+        run: |
+          set -euo pipefail
+          # Read from the list, not the event, so a PR closed or unlabelled just
+          # now is out. Oldest first, so the PRs merge in the same order each time.
+          prs=$(gh api "repos/$GH_REPO/pulls?state=open&base=main&sort=created&direction=asc&per_page=100" \
+            -q '[.[] | select(.head.repo.full_name == env.GH_REPO and .user.login == env.GITHUB_REPOSITORY_OWNER and any(.labels[]; .name == "wave")) | .number | tostring] | join(" ")')
+          if [ -z "$prs" ]; then
+            echo "No open pull request is labelled wave."
+            if gh release view wave >/dev/null 2>&1; then
+              gh release delete wave --cleanup-tag --yes
+            fi
+            exit 0
+          fi
+          base=$(git rev-parse HEAD)
+          heads=""
+          merged=""
+          for pr in $prs; do
+            git fetch -q origin "pull/$pr/head"
+            if ! git -c user.name="Rachel G." -c user.email="rachel.galdino@proton.me" merge -q --no-edit FETCH_HEAD; then
+              echo "::error::PR #$pr doesn't merge cleanly into main${merged:+ with$merged}. Fix the conflict, or remove #$pr's wave label to build the wave without it. If no Wave run starts then (GitHub starts none for a PR that conflicts with main), run it from Actions > Wave > Run workflow."
+              exit 1
+            fi
+            heads="$heads $(git rev-parse FETCH_HEAD)"
+            merged="$merged #$pr"
+          done
+          echo "Merged$merged into main at ${base:0:7}."
+          {
+            echo "base=$base"
+            echo "prs=$prs"
+            echo "heads=${heads# }"
+          } >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.prs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          fetch-depth: 0
+      # The same commits the plan job merged, even if a PR is pushed meanwhile
+      # (that push starts a newer run, which cancels this one).
+      - name: Merge the wave's pull requests into main
+        env:
+          HEADS: ${{ needs.plan.outputs.heads }}
+        run: |
+          for sha in $HEADS; do
+            git fetch -q origin "$sha"
+            git -c user.name="Rachel G." -c user.email="rachel.galdino@proton.me" merge -q --no-edit "$sha"
+          done
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run build
+
+  windows:
+    needs: [plan, test]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          fetch-depth: 0
+      # The same merge as in the test job.
+      - name: Merge the wave's pull requests into main
+        shell: bash
+        env:
+          HEADS: ${{ needs.plan.outputs.heads }}
+        run: |
+          for sha in $HEADS; do
+            git fetch -q origin "$sha"
+            git -c user.name="Rachel G." -c user.email="rachel.galdino@proton.me" merge -q --no-edit "$sha"
+          done
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          # Unmerged PR code must not write to main's cache, which release.yml restores.
+          save-if: false
+      - name: Run the Rust tests
+        working-directory: src-tauri
+        run: cargo test
+      - run: npm ci
+      - name: Build the installer
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          RUN: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          version=$(node scripts/test-version.mjs wave "$RUN")
+          echo "Wave test build $version"
+          # Only the NSIS installer: MSI can't hold a version like 1.4.4-wave.7.
+          npx tauri build --bundles nsis --config "{\"version\":\"$version\",\"bundle\":{\"createUpdaterArtifacts\":true}}"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: stint-wave-installer
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.exe.sig
+
+  publish:
+    needs: [plan, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BASE: ${{ needs.plan.outputs.base }}
+      PRS: ${{ needs.plan.outputs.prs }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: stint-wave-installer
+          path: installer
+      - name: Publish the wave's test release
+        run: |
+          set -euo pipefail
+          exe=$(find installer -name '*.exe' | head -n 1)
+          name=$(basename "$exe")
+          version=$(echo "$name" | sed -E 's/^Stint_(.*)_x64-setup\.exe$/\1/')
+
+          # Stint reads the PRs from the first line ("Test build of the wave: #94, #95").
+          first="Test build of the wave:"
+          lines=""
+          for pr in $PRS; do
+            first="$first #$pr,"
+            lines+=$'\n'"- #$pr $(gh api "repos/$GH_REPO/pulls/$pr" -q .title)"
+          done
+          first=${first%,}
+          notes=$(printf '%s\n\n%s%s\n\n%s\n\n%s' \
+            "$first" \
+            "Main at ${BASE:0:7} with these pull requests merged in, in this order:" \
+            "$lines" \
+            "This pre-release is updated whenever a pull request in the wave is pushed, gets or loses the wave label, or closes, and after every release. It is removed once no open pull request is labelled wave." \
+            "Download the .exe below and run it; it upgrades your installed Stint in place.")
+          title="v$version · Wave test"
+          # What Stint reads to install this build when Test builds is on.
+          jq -n \
+            --arg version "$version" \
+            --arg notes "$first" \
+            --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg signature "$(cat "$exe.sig")" \
+            --arg url "https://github.com/$GH_REPO/releases/download/wave/$name" \
+            '{version: $version, notes: $notes, pub_date: $date,
+              platforms: {"windows-x86_64": {signature: $signature, url: $url}}}' > latest.json
+
+          if ! gh release view wave >/dev/null 2>&1; then
+            gh release create wave "$exe" latest.json --prerelease --target "$BASE" --title "$title" --notes "$notes"
+            exit 0
+          fi
+          # Updated in place, never deleted first, so a run cancelled partway (a
+          # newer one starting) still leaves a build that installs: the new
+          # installer goes up before the latest.json that points at it.
+          old=$(gh release view wave --json assets -q '.assets[].name | select(endswith("-setup.exe"))')
+          gh release upload wave "$exe" --clobber
+          gh release upload wave latest.json --clobber
+          gh release edit wave --title "$title" --notes "$notes"
+          # The tag marks the main this build was made on.
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/wave" -f sha="$BASE" -F force=true >/dev/null
+          for asset in $old; do
+            if [ "$asset" != "$name" ]; then gh release delete-asset wave "$asset" --yes; fi
+          done

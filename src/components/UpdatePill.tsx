@@ -2,16 +2,17 @@ import { t } from "../i18n";
 import { openPullRequest, pillText, testOf, type Updater } from "../updates";
 
 /**
- * Beside the name while Stint runs a pull request's test build, so it's never
- * mistaken for a release. A click opens the pull request, to merge it once it's good.
+ * Beside the name while Stint runs a pull request's test build, or the wave's,
+ * so it's never mistaken for a release. A click opens the pull request, to
+ * merge it once it's good; on the wave, the list of its pull requests.
  */
 export function TestTag({ current }: { current: string }) {
-  const pr = testOf(current);
-  if (pr === null) return null;
+  const test = testOf(current);
+  if (test === null) return null;
   const text = t().updatePill;
   return (
-    <button type="button" className="test-tag" title={text.testHint(pr)} onClick={() => openPullRequest(pr)}>
-      {text.test(pr)}
+    <button type="button" className="test-tag" title={text.testHint(test)} onClick={() => openPullRequest(test)}>
+      {text.test(test)}
       <span aria-hidden="true">↗</span>
     </button>
   );
