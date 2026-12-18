@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { dayCsv, daySummary, hoursMinutes, isoDay } from "./report";
+import { dayCsv, daySummary, hoursMinutes, isoDay, tasksSummary } from "./report";
 import { setLanguage } from "./i18n";
 import type { Category, SessionRecord } from "./store";
 
@@ -66,6 +66,27 @@ describe("day report", () => {
     setLanguage("pt-BR");
     const rows = dayCsv(day, sessions, cats).replace("﻿", "").split("\r\n");
     expect(rows[1]).toBe('2026-10-19;09:00;10:30;Foco;Peoplenity;Payroll, March;1:30;1,50;Focada;"Said ""done"""');
+  });
+
+  it("counts focus on two tasks at once once in the totals, each category keeping its full time", () => {
+    setLanguage("en");
+    // Payroll 9:00–10:00 with a side task 9:20–9:40 in Study: 1 hour of focus.
+    const overlapping = [
+      session("focus", at(9), 60, { intention: "Payroll" }),
+      session("focus", at(9, 20), 20, { categoryId: 2, intention: "Laundry" }),
+    ];
+    const rows = dayCsv(day, overlapping, cats).replace("﻿", "").trim().split("\r\n");
+    expect(rows.slice(-3)).toEqual([
+      "2026-10-19,,,Focus,Peoplenity,,1:00,1.00",
+      "2026-10-19,,,Focus,Study,,0:20,0.33",
+      "2026-10-19,,,All focus,,,1:00,1.00",
+    ]);
+    expect(daySummary(day, overlapping, cats).split("\n")[1]).toBe("Focused 1h in 2 sessions");
+    const tasks = [
+      { name: "Payroll", ms: 60 * MIN },
+      { name: "Laundry", ms: 20 * MIN },
+    ];
+    expect(tasksSummary(day, tasks, 60 * MIN).split("\n").slice(1)).toEqual(["Payroll: 1h", "Laundry: 20min", "", "All focus: 1h"]);
   });
 
   it("sums the day up in a few lines", () => {

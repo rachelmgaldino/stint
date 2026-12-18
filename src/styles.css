@@ -1208,10 +1208,11 @@ main {
   background: var(--soft);
 }
 
+/* Sessions that overlap (a side task beside another) split the track into lanes. */
 .ribbon-seg {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: calc(var(--lane, 0) * 100% / var(--lanes, 1));
+  height: calc(100% / var(--lanes, 1));
   border-radius: 10px;
 }
 
@@ -1362,6 +1363,68 @@ button.ribbon-seg:hover {
 
 .break-stage ~ .ribbon {
   background: var(--surface);
+}
+
+/* Side task: a slim bar between the timer and the day ribbon. */
+.side-tracker {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 10px 12px 10px 20px;
+  border-radius: 26px;
+  background: var(--surface);
+}
+
+.side-label {
+  font-family: var(--heading);
+  font-weight: 800;
+}
+
+.side-name {
+  flex: 1 1 0;
+  min-width: 0;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.side-paused {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.side-clock {
+  font-family: var(--heading);
+  font-weight: 800;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.side-tracker .soft-button.small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Naming it: the field takes the row; the chips and buttons wrap under it when short of room. */
+.side-tracker.naming {
+  align-items: flex-end;
+  padding: 14px 16px 14px 20px;
+}
+
+.side-tracker .intention-field {
+  flex: 1 1 280px;
+}
+
+.side-add {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* Mini timer on other pages */

@@ -3,13 +3,14 @@ import type { Category, SessionRecord } from "../store";
 import { addDays, clockTime, dayLabel, startOfDay, timeRange, weekDays } from "../dates";
 import { formatDuration } from "../timer";
 import { eventLanes, type CalendarEvent } from "../google";
+import { focusTime } from "../analytics";
 import { soft } from "../colors";
 import { PlusIcon } from "./icons";
 import { formatDate, t } from "../i18n";
 
 const HOUR = 3_600_000;
 
-/** The session in progress, drawn on the ribbon as it grows. */
+/** A session in progress (the main timer's or the side task's), drawn on the ribbon as it grows. */
 export type LiveBlock = { startedAt: number; kind: "focus" | "break"; title: string; color: string; focusedMs: number };
 
 type Props = {
@@ -17,7 +18,7 @@ type Props = {
   now: number;
   week: SessionRecord[];
   categories: Category[];
-  live: LiveBlock | null;
+  live: LiveBlock[];
   /** Google Calendar events for this day. */
   events: CalendarEvent[];
   /** A slim bar without hours or the week, shown during a session; events sit inside the track. */
@@ -29,8 +30,9 @@ type Props = {
   onAdd(): void;
 };
 
-const focusTotal = (list: SessionRecord[]) =>
-  list.filter((s) => s.kind === "focus").reduce((a, s) => a + s.focusedMs, 0);
+/** Focus time of saved sessions and of running ones (ending now), focus on two tasks at once counted once. */
+const focusTotal = (list: SessionRecord[], running: Pick<SessionRecord, "startedAt" | "endedAt" | "focusedMs">[] = []) =>
+  focusTime([...list.filter((s) => s.kind === "focus"), ...running]);
 
 /** The day as a horizontal ribbon, from 08 to 20 unless sessions fall outside that. */
 export function TodayRibbon({ day, now, week, categories, live, events, compact, onEvent, onDay, onOpen, onAdd }: Props) {
@@ -39,18 +41,23 @@ export function TodayRibbon({ day, now, week, categories, live, events, compact,
   const byId = new Map(categories.map((c) => [c.id, c]));
   const text = t();
   const sessions = week.filter((s) => startOfDay(s.startedAt) === day).sort((a, b) => a.startedAt - b.startedAt);
-  const showLive = live && isToday;
-  // The session in progress counts toward the totals before it's saved.
-  const liveFocus = showLive && live.kind === "focus" ? live.focusedMs : 0;
-  const dayTotal = focusTotal(sessions) + liveFocus;
+  const shownLive = isToday ? live : [];
+  // The sessions in progress count toward the totals before they're saved.
+  const liveFocus = shownLive.filter((l) => l.kind === "focus").map((l) => ({ startedAt: l.startedAt, endedAt: now, focusedMs: l.focusedMs }));
+  const dayTotal = focusTotal(sessions, liveFocus);
   const timed = eventLanes(events.filter((e) => !e.allDay && e.end > day && e.start < addDays(day, 1)));
+  // Sessions that overlap (a side task beside another) sit in lanes one above the other.
+  const laned = eventLanes([
+    ...sessions.map((s) => ({ start: s.startedAt, end: s.endedAt, session: s })),
+    ...shownLive.map((l) => ({ start: l.startedAt, end: now, live: l })),
+  ]);
 
   // Hours shown: 08 to 20, widened to fit everything on the day, in steps of two.
   const hoursOf = (ms: number) => Math.min(24, Math.max(0, (ms - day) / HOUR));
   const marks = [
     ...sessions.flatMap((s) => [hoursOf(s.startedAt), hoursOf(s.endedAt)]),
     ...timed.flatMap(({ event: e }) => [hoursOf(e.start), hoursOf(e.end)]),
-    ...(showLive ? [hoursOf(live.startedAt), hoursOf(now)] : []),
+    ...shownLive.flatMap((l) => [hoursOf(l.startedAt), hoursOf(now)]),
   ];
   let from = Math.min(8, ...marks.map((h) => Math.floor(h / 2) * 2));
   let to = Math.max(20, ...marks.map((h) => Math.ceil(h / 2) * 2));
@@ -86,23 +93,30 @@ export function TodayRibbon({ day, now, week, categories, live, events, compact,
 
   const segments = (
     <>
-      {sessions.map((s) => (
-        <button
-          key={s.id}
-          className="ribbon-seg"
-          style={{ ...place(s.startedAt, s.endedAt), background: colorOf(s) }}
-          onClick={() => onOpen(s)}
-          title={`${titleOf(s)}${s.intention ? `: ${s.intention}` : ""}, ${timeRange(s.startedAt, s.endedAt)}`}
-          aria-label={`${titleOf(s)}${s.intention ? `: ${s.intention}` : ""}, ${timeRange(s.startedAt, s.endedAt)}`}
-        />
-      ))}
-      {showLive && (
-        <div
-          className="ribbon-seg live"
-          style={{ ...place(live.startedAt, now), "--seg": live.color } as CSSProperties}
-          title={text.ribbon.since(live.title, clockTime(live.startedAt))}
-        />
-      )}
+      {laned.map(({ event: item, lane, lanes }) => {
+        if ("live" in item) {
+          const l = item.live;
+          return (
+            <div
+              key={`live${l.startedAt}`}
+              className="ribbon-seg live"
+              style={{ ...place(l.startedAt, now), "--seg": l.color, "--lane": lane, "--lanes": lanes } as CSSProperties}
+              title={text.ribbon.since(l.title, clockTime(l.startedAt))}
+            />
+          );
+        }
+        const s = item.session;
+        return (
+          <button
+            key={s.id}
+            className="ribbon-seg"
+            style={{ ...place(s.startedAt, s.endedAt), background: colorOf(s), "--lane": lane, "--lanes": lanes } as CSSProperties}
+            onClick={() => onOpen(s)}
+            title={`${titleOf(s)}${s.intention ? `: ${s.intention}` : ""}, ${timeRange(s.startedAt, s.endedAt)}`}
+            aria-label={`${titleOf(s)}${s.intention ? `: ${s.intention}` : ""}, ${timeRange(s.startedAt, s.endedAt)}`}
+          />
+        );
+      })}
       {isToday && <i className="ribbon-now" style={{ left: `${pos(now)}%` }} />}
     </>
   );
@@ -122,7 +136,7 @@ export function TodayRibbon({ day, now, week, categories, live, events, compact,
   }
 
   const days = weekDays(day);
-  const totals = days.map((d) => focusTotal(week.filter((s) => startOfDay(s.startedAt) === d)) + (d === today ? liveFocus : 0));
+  const totals = days.map((d) => focusTotal(week.filter((s) => startOfDay(s.startedAt) === d), d === today ? liveFocus : []));
   const most = Math.max(...totals, 1);
 
   return (

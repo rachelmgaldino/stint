@@ -1,0 +1,122 @@
+import { useState } from "react";
+import type { Category } from "../store";
+import type { Side } from "../live";
+import type { PastIntention } from "../intentions";
+import * as T from "../timer";
+import { soft } from "../colors";
+import { upClock } from "./TimerPane";
+import { IntentionField } from "./IntentionField";
+import { PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./icons";
+import { t } from "../i18n";
+
+type Props = {
+  side: Side | undefined;
+  now: number;
+  categories: Category[];
+  /** Intentions used before, for the suggestions under the field. */
+  past: PastIntention[];
+  onStart(intention: string, categoryId: number | null): void;
+  onPause(): void;
+  onResume(): void;
+  /** Saves it as a focus session. */
+  onStop(): void;
+};
+
+/**
+ * The side task: a second task timed beside the main timer, for another
+ * activity going on at the same time. It counts up, with no alarms, breaks
+ * or reflection, and can't be renamed while it runs.
+ */
+export function SideTracker(p: Props) {
+  const text = t();
+  // The side task being named, before it starts.
+  const [draft, setDraft] = useState<{ name: string; categoryId: number | null } | null>(null);
+
+  if (p.side) {
+    const { timer, intention, categoryId } = p.side;
+    const category = p.categories.find((c) => c.id === categoryId);
+    const name = intention || category?.name || text.focus;
+    return (
+      <section className="side-tracker" aria-label={text.side.label}>
+        <span className="side-label">{text.side.label}</span>
+        {category && <span className="dot" style={{ background: soft(category.color) }} />}
+        <span className="side-name" title={name}>
+          {name}
+        </span>
+        {timer.status === "paused" && <span className="side-paused">{text.timer.paused}</span>}
+        <span className="side-clock">{upClock(T.elapsed(timer, p.now))}</span>
+        {timer.status === "running" ? (
+          <button className="soft-button small" aria-label={text.timer.pause} title={text.timer.pause} onClick={p.onPause}>
+            <PauseIcon />
+          </button>
+        ) : (
+          <button className="soft-button small" aria-label={text.timer.resume} title={text.timer.resume} onClick={p.onResume}>
+            <PlayIcon />
+          </button>
+        )}
+        <button className="soft-button small" onClick={p.onStop}>
+          <StopIcon /> {text.side.stop}
+        </button>
+      </section>
+    );
+  }
+
+  if (draft) {
+    const start = () => {
+      p.onStart(draft.name.trim(), draft.categoryId);
+      setDraft(null);
+    };
+    return (
+      <section className="side-tracker naming" aria-label={text.side.label}>
+        <IntentionField
+          value={draft.name}
+          categoryId={draft.categoryId}
+          categories={p.categories}
+          past={p.past}
+          now={p.now}
+          label={text.side.label}
+          placeholder={text.side.placeholder}
+          chips={false}
+          autoFocus
+          doneOnBlur={false}
+          onChange={(name) => setDraft({ ...draft, name })}
+          onPick={(name, categoryId) => setDraft({ name, categoryId })}
+          onDone={start}
+          onCancel={() => setDraft(null)}
+        />
+        <div className="chips" role="group" aria-label={text.timer.category}>
+          {p.categories.map((c) => (
+            <button
+              key={c.id}
+              className="chip"
+              aria-pressed={c.id === draft.categoryId}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setDraft({ ...draft, categoryId: c.id })}
+            >
+              <span className="dot" style={{ background: soft(c.color) }} />
+              {c.name}
+            </button>
+          ))}
+        </div>
+        <div className="next-actions">
+          <button className="soft-button" onMouseDown={(e) => e.preventDefault()} onClick={() => setDraft(null)}>
+            {text.timer.cancel}
+          </button>
+          <button className="next-task-button" onMouseDown={(e) => e.preventDefault()} onClick={start}>
+            <PlayIcon /> {text.side.start}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <button
+      className="quiet-link side-add"
+      title={text.side.addHint}
+      onClick={() => setDraft({ name: "", categoryId: p.categories[0]?.id ?? null })}
+    >
+      <PlusIcon /> {text.side.label}
+    </button>
+  );
+}

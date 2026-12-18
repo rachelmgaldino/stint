@@ -82,6 +82,20 @@ describe("nextBreak", () => {
     expect(focusSinceLongBreak(back, settings, at(115))).toBe(50 * MIN);
   });
 
+  it("counts focus on a side task timed at the same time once", () => {
+    // A session 0–60 with a side task 10–50 beside it: 60 minutes of focus, not 100.
+    const day = [s("focus", 0, 60), s("focus", 10, 40)];
+    expect(focusSinceLongBreak(day, settings, at(60))).toBe(60 * MIN);
+    expect(nextBreak(day, settings, at(60))).toEqual({ minutes: 5, long: false });
+  });
+
+  it("measures time away from the last focus to end, a long side task included", () => {
+    // A side task 0–120 with a short session 10–20 inside it: 5 minutes away at 125, so 120 minutes count.
+    const day = [s("focus", 0, 120), s("focus", 10, 10)];
+    expect(focusSinceLongBreak(day, settings, at(125))).toBe(120 * MIN);
+    expect(nextBreak(day, settings, at(125))).toEqual({ minutes: 15, long: true });
+  });
+
   it("counts the time before picking Break as time away", () => {
     // 100 minutes of focus, then Break picked on the plan card right away or 20 minutes later.
     const day = [s("focus", 0, 50), s("break", 50, 5), s("focus", 55, 50)];
