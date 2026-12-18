@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { compactDuration, computeStats, shortDuration, nextRange, previousRange, rangeFor, switchRange, type Range, type RangeKind } from "../analytics";
+import { compactDuration, computeStats, focusTime, shortDuration, nextRange, previousRange, rangeFor, switchRange, type Range, type RangeKind } from "../analytics";
 import { dayLabel, startOfDay, timeRange, weekDays } from "../dates";
 import type { Category, SessionRecord } from "../store";
 import { soft } from "../colors";
@@ -54,11 +54,12 @@ function periodLabel(r: Range, now: number): string {
 
 /** A friendly line about when most of the focus happened. */
 function peakLine(focus: SessionRecord[]): string {
-  const parts = [0, 0, 0];
+  const byPart: SessionRecord[][] = [[], [], []];
   for (const s of focus) {
     const h = new Date(s.startedAt).getHours();
-    parts[h < 12 ? 0 : h < 17 ? 1 : 2] += s.focusedMs;
+    byPart[h < 12 ? 0 : h < 17 ? 1 : 2].push(s);
   }
+  const parts = byPart.map((list) => focusTime(list));
   if (!parts.some((v) => v > 0)) return t().analytics.nothingYet;
   return t().analytics.peak[parts.indexOf(Math.max(...parts))];
 }
@@ -108,7 +109,7 @@ function WhenChart({
   const step = span > 12 ? 4 : 3;
   const labels = Array.from({ length: Math.floor(span / step) + 1 }, (_, i) => from + i * step);
   const today = startOfDay(now);
-  const totals = days.map((d) => focus.filter((s) => startOfDay(s.startedAt) === d).reduce((a, s) => a + s.focusedMs, 0));
+  const totals = days.map((d) => focusTime(focus.filter((s) => startOfDay(s.startedAt) === d)));
   const best = Math.max(...totals) > 0 ? days[totals.indexOf(Math.max(...totals))] : null;
 
   return (
@@ -123,7 +124,7 @@ function WhenChart({
       <div className="when-days">
         {days.map((d) => {
           const list = focus.filter((s) => startOfDay(s.startedAt) === d);
-          const total = list.reduce((a, s) => a + s.focusedMs, 0);
+          const total = focusTime(list);
           const date = new Date(d);
           return (
             <div key={d} className="when-day">

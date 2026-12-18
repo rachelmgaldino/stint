@@ -15,6 +15,7 @@ import { addDays, clockTime, startOfDay, startOfWeek } from "./dates";
 import { previousRange, rangeFor, type Range } from "./analytics";
 import { TimerPane, upClock } from "./components/TimerPane";
 import { TodayRibbon, type LiveBlock } from "./components/TodayRibbon";
+import { SideTracker } from "./components/SideTracker";
 import { SettingsView } from "./components/SettingsView";
 import { Reflection, type PendingReflection, type ReflectionUpdate } from "./components/Reflection";
 import { SessionDialog } from "./components/SessionDialog";
@@ -134,6 +135,8 @@ export default function App() {
   const syncing = useRef(false);
   // The start of the session being saved, so ending it again meanwhile doesn't save it twice.
   const finishing = useRef<number | null>(null);
+  // The same for the side task.
+  const finishingSide = useRef<number | null>(null);
   const shell = useRef<HTMLDivElement>(null);
   // Waits for the saved settings, so a switched-off automatic check never runs.
   const updater = useUpdater(store !== null && settings.checkUpdates, settings.testBuilds);
@@ -318,15 +321,19 @@ export default function App() {
   const idleLong = idleKind === "break" && plannedMin >= settings.longBreakMinutes;
 
   useEffect(() => {
+    const { side } = live;
+    // Named as on the side task's bar.
+    const sideName = side && (side.intention || categories.find((c) => c.id === side.categoryId)?.name || text.focus);
+    const sideLine = side && `${sideName}: ${upClock(T.elapsed(side.timer, now))}${side.timer.status === "paused" ? text.tray.paused : ""}`;
     if (timer.status === "idle") {
-      setTrayTooltip(text.tray.idle);
+      setTrayTooltip(sideLine || text.tray.idle);
       return;
     }
     const label = timer.kind === "focus" ? live.intention || text.focus : text.break;
     const paused = timer.status === "paused" ? text.tray.paused : "";
     const clock = T.isFlow(timer) ? upClock(T.elapsed(timer, now)) : T.formatClock(left);
-    setTrayTooltip(`${label}: ${clock}${paused}`);
-  }, [timer, left, now, live.intention, text]);
+    setTrayTooltip(`${label}: ${clock}${paused}${sideLine ? ` · ${sideLine}` : ""}`);
+  }, [timer, left, now, live.intention, live.side, categories, text]);
 
   useEffect(() => {
     setTrayMenu(text.tray.open, text.tray.quit);
@@ -418,6 +425,36 @@ export default function App() {
     setIdleKind("focus");
     setPlannedMin(settings.focusMinutes);
     startTimer("focus", settings.focusMinutes, false, settings.flow);
+  };
+
+  /** Stop and save the side task as a focus session. One that fails to save keeps running. */
+  const finishSide = async () => {
+    const { side } = live;
+    if (!side || side.timer.status === "idle" || !store || finishingSide.current === side.timer.startedAt) return;
+    finishingSide.current = side.timer.startedAt;
+    const end = Date.now();
+    const record: Omit<SessionRecord, "id"> = {
+      kind: "focus",
+      intention: side.intention,
+      categoryId: side.categoryId,
+      startedAt: side.timer.startedAt,
+      endedAt: end,
+      plannedMs: side.timer.plannedMs,
+      focusedMs: T.elapsed(side.timer, end),
+      reflection: "",
+      rating: settings.defaultRating,
+    };
+    const ids = await store.addSessions([record]).catch((e) => {
+      console.warn("saving the side task failed", e);
+      finishingSide.current = null;
+      setNotice(t().saveFailed(String(e)));
+    });
+    if (!ids) return;
+    setNotice(null);
+    setLive(({ side: _saved, ...l }) => l);
+    setDay(startOfDay(end));
+    refresh();
+    syncPending();
   };
 
   // Every alarm the timer needs (end, heads-up, overflow, presence) is kept
@@ -626,7 +663,14 @@ export default function App() {
     if (!store) return;
     const cats = await store.categories();
     setCategories(cats);
-    setLive((l) => (cats[0] && !cats.some((c) => c.id === l.categoryId) ? { ...l, categoryId: cats[0].id } : l));
+    // A deleted category's sessions move to the first one: the main timer's and the side task's.
+    setLive((l) => {
+      if (!cats[0]) return l;
+      const first = cats[0].id;
+      const gone = (id: number | null) => !cats.some((c) => c.id === id);
+      const main = gone(l.categoryId) ? { ...l, categoryId: first } : l;
+      return l.side && gone(l.side.categoryId) ? { ...main, side: { ...l.side, categoryId: first } } : main;
+    });
   };
 
   // Ctrl + and Ctrl − change the Size setting, Ctrl 0 resets it, like zoom in a browser.
@@ -746,6 +790,18 @@ export default function App() {
           color: timer.kind === "break" ? "var(--matcha)" : soft(category?.color ?? "#f4a988"),
           focusedMs: timer.kind === "focus" ? T.elapsed(timer, now) : 0,
         };
+  const { side } = live;
+  const sideCategory = categories.find((c) => c.id === side?.categoryId);
+  const sideBlock: LiveBlock | null =
+    side && side.timer.status !== "idle"
+      ? {
+          startedAt: side.timer.startedAt,
+          kind: "focus",
+          title: sideCategory?.name ?? text.focus,
+          color: soft(sideCategory?.color ?? "#f4a988"),
+          focusedMs: T.elapsed(side.timer, now),
+        }
+      : null;
   const focusCount = countSessions(today);
   const previousEnd =
     timer.status === "idle"
@@ -782,7 +838,7 @@ export default function App() {
             >
               {t.icon}
               {t.label}
-              {t.id === "timer" && view !== "timer" && timer.status !== "idle" && <span className="tab-dot" />}
+              {t.id === "timer" && view !== "timer" && (timer.status !== "idle" || side) && <span className="tab-dot" />}
             </button>
           ))}
         </nav>
@@ -853,12 +909,22 @@ export default function App() {
             done={live.done ?? []}
             onNextTask={nextTask}
           />
+          <SideTracker
+            side={side}
+            now={now}
+            categories={categories}
+            past={past}
+            onStart={(intention, categoryId) => setLive((l) => ({ ...l, side: { timer: T.startFlow(Date.now()), intention, categoryId } }))}
+            onPause={() => setLive((l) => (l.side ? { ...l, side: { ...l.side, timer: T.pause(l.side.timer, Date.now()) } } : l))}
+            onResume={() => setLive((l) => (l.side ? { ...l, side: { ...l.side, timer: T.resume(l.side.timer, Date.now()) } } : l))}
+            onStop={finishSide}
+          />
           <TodayRibbon
             day={day}
             now={now}
             week={week}
             categories={categories}
-            live={liveBlock}
+            live={[liveBlock, sideBlock].filter((b) => b !== null)}
             events={unconverted(events, week)}
             compact={mode !== "plan"}
             onEvent={timer.status === "idle" ? planFromEvent : undefined}

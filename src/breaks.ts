@@ -2,6 +2,7 @@
 // rest, the next break is a long one. Pure, so it can be tested.
 
 import type { SessionRecord, Settings } from "./store";
+import { focusTime } from "./analytics";
 
 const MIN = 60_000;
 
@@ -14,23 +15,24 @@ type Session = Omit<SessionRecord, "id">;
  * Focus time since the last long rest. A long rest is a break planned at the
  * long length, or time away from focus at least that long: breaks and time with
  * no timer running count together, so a short break that ran long is one, and
- * so is a night away.
+ * so is a night away. Focus on two tasks at once (a side task) counts once.
  */
 export function focusSinceLongBreak(sessions: Session[], settings: Settings, now = Date.now()): number {
   const longMs = settings.longBreakMinutes * MIN;
-  let sum = 0;
-  // Newest first. `next` is when the focus after this one started (now for the newest).
+  const focus: Session[] = [];
+  // Latest end first. `next` is when the focus after this one started (now for the latest);
+  // a side task can start before a session that ends after it, so it's the earliest start so far.
   let next = now;
-  for (const s of [...sessions].sort((a, b) => b.startedAt - a.startedAt)) {
+  for (const s of [...sessions].sort((a, b) => b.endedAt - a.endedAt)) {
     if (s.kind === "break") {
       if (s.plannedMs >= longMs) break;
       continue;
     }
     if (next - s.endedAt >= longMs) break;
-    sum += s.focusedMs;
-    next = s.startedAt;
+    focus.push(s);
+    next = Math.min(next, s.startedAt);
   }
-  return sum;
+  return focusTime(focus);
 }
 
 export function nextBreak(sessions: Session[], settings: Settings, now = Date.now()): NextBreak {

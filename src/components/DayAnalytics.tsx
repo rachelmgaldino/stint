@@ -1,4 +1,4 @@
-import { compactDuration, type Stats } from "../analytics";
+import { compactDuration, focusTime, type Stats } from "../analytics";
 import { clockTime, startOfDay, timeRange, timeSpan, weekDays } from "../dates";
 import type { Category, SessionRecord } from "../store";
 import { soft } from "../colors";
@@ -32,7 +32,7 @@ type Props = {
   onAdd(): void;
 };
 
-const focusOf = (list: SessionRecord[]) => list.filter((s) => s.kind === "focus").reduce((a, s) => a + s.focusedMs, 0);
+const focusOf = (list: SessionRecord[]) => focusTime(list.filter((s) => s.kind === "focus"));
 
 function weekTotals(day: number, week: SessionRecord[]) {
   const days = weekDays(day);
@@ -391,7 +391,7 @@ export function DayAnalytics({ day, sessions, week, stats, categories, now, dail
               <>
                 <div className="went-sub-row">
                   <h3 className="went-sub">{text.byIntention}</h3>
-                  <CopyButton title={text.copyTasks} text={() => tasksSummary(day, stats.intentions)} />
+                  <CopyButton title={text.copyTasks} text={() => tasksSummary(day, stats.intentions, stats.totalFocus)} />
                 </div>
                 <ul className="went-list">
                   {stats.intentions.map((i) => (

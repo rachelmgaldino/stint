@@ -1,4 +1,4 @@
-import { compactDuration } from "./analytics";
+import { compactDuration, focusTime } from "./analytics";
 import { inputTime, timeRange, timeSpan } from "./dates";
 import { capitalize, formatDate, language, t } from "./i18n";
 import type { Category, SessionRecord } from "./store";
@@ -72,7 +72,7 @@ export function dayCsv(day: number, sessions: SessionRecord[], categories: Categ
     );
   }
 
-  const focus = ordered.filter((s) => s.kind === "focus").reduce((a, s) => a + s.focusedMs, 0);
+  const focus = focusTime(ordered.filter((s) => s.kind === "focus"));
   const breaks = ordered.filter((s) => s.kind === "break").reduce((a, s) => a + s.focusedMs, 0);
   lines.push("", line([text.totals, "", "", "", "", "", text.durationCol, text.hoursCol]));
   for (const [name, ms] of totalsByCategory(ordered, categories)) {
@@ -90,7 +90,7 @@ export function daySummary(day: number, sessions: SessionRecord[], categories: C
   const byId = new Map(categories.map((c) => [c.id, c]));
   const ordered = [...sessions].sort((a, b) => a.startedAt - b.startedAt);
   const focus = ordered.filter((s) => s.kind === "focus");
-  const focusMs = focus.reduce((a, s) => a + s.focusedMs, 0);
+  const focusMs = focusTime(focus);
   const breakMs = ordered.filter((s) => s.kind === "break").reduce((a, s) => a + s.focusedMs, 0);
   const title = capitalize(formatDate(day, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
 
@@ -117,9 +117,8 @@ export function daySummary(day: number, sessions: SessionRecord[], categories: C
   return out.join("\n");
 }
 
-/** The time on each task of the day, for pasting into a work diary. */
-export function tasksSummary(day: number, rows: { name: string; ms: number }[]): string {
+/** The time on each task of the day, for pasting into a work diary. `total` is the day's focus, tasks done at once counted once. */
+export function tasksSummary(day: number, rows: { name: string; ms: number }[], total: number): string {
   const title = capitalize(formatDate(day, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
-  const total = rows.reduce((a, r) => a + r.ms, 0);
   return [`Stint · ${title}`, ...rows.map((r) => `${r.name}: ${compactDuration(r.ms)}`), "", `${t().report.allFocus}: ${compactDuration(total)}`].join("\n");
 }
