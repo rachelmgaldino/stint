@@ -145,6 +145,27 @@ export function moveStart(t: Timer, startedAt: number, now: number): Timer {
   return { ...t, startedAt: t.startedAt + delta, remainingMs: t.remainingMs + delta };
 }
 
+/**
+ * Turn a flow focus session into a countdown with `remainingMs` left from now.
+ * It stays one session: the time focused so far counts toward its planned length.
+ */
+export function toTimer(t: Timer, remainingMs: number, now: number): Timer {
+  if (t.status === "idle" || t.kind !== "focus" || !t.flow) return t;
+  const plannedMs = elapsed(t, now) + remainingMs;
+  if (t.status === "running") {
+    return { status: "running", kind: t.kind, startedAt: t.startedAt, endsAt: now + remainingMs, plannedMs, pausedMs: t.pausedMs };
+  }
+  return { status: "paused", kind: t.kind, startedAt: t.startedAt, remainingMs, plannedMs, pausedMs: t.pausedMs, pausedAt: t.pausedAt };
+}
+
+/** Turn a timed focus session into flow, overtime included. It stays one session and keeps its start. */
+export function toFlow(t: Timer, now: number): Timer {
+  if (t.status === "idle" || t.kind !== "focus" || t.flow) return t;
+  // endsAt, remainingMs and plannedMs mean nothing in flow: set as startFlow sets them (endsAt now, the rest 0).
+  if (t.status === "running") return { ...t, endsAt: now, plannedMs: 0, flow: true };
+  return { ...t, remainingMs: 0, plannedMs: 0, flow: true };
+}
+
 /** Fraction of the planned time that has passed, clamped to 0..1. */
 export function progress(t: Timer, now: number): number {
   if (t.status === "idle" || t.flow || t.plannedMs <= 0) return 0;

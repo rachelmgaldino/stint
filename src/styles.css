@@ -3774,6 +3774,11 @@ select.select-pill {
     max-width: min(600px, 100%);
   }
 
+  /* Timer | Flow under the running dial, centered and spaced like the dial card's. */
+  .stage-dial .mode-switch {
+    margin: 12px auto 0;
+  }
+
   /* The session column fits the stage; only "Earlier this session" gives way and scrolls. */
   .stage-side {
     align-self: stretch;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { plannedAlarms } from "./alarms";
 import { defaultSettings, type Settings } from "./store";
-import { idle, pause, start, startFlow } from "./timer";
+import { idle, pause, start, startFlow, toFlow, toTimer } from "./timer";
 
 const MIN = 60_000;
 const s = (over: Partial<Settings> = {}): Settings => ({ ...defaultSettings, ...over });
@@ -68,5 +68,17 @@ describe("plannedAlarms", () => {
 
   it("still nudges about a long pause in flow", () => {
     expect(keys(plannedAlarms(pause(startFlow(0), 5 * MIN), s(), "", 5 * MIN))).toEqual(["pause"]);
+  });
+
+  it("plans the end at the new end once a flow session switches to a timer", () => {
+    const t = toTimer(startFlow(0), 25 * MIN, 10 * MIN);
+    const a = plannedAlarms(t, s(), "", 10 * MIN);
+    expect(a.find((x) => x.key === "end")?.at).toBe(35 * MIN);
+    expect(keys(a)).toEqual(["end", "overflow", "soon"]);
+  });
+
+  it("drops the end, heads-up and overflow once a timed session switches to flow", () => {
+    const t = toFlow(start("focus", 25 * MIN, 0), 10 * MIN);
+    expect(plannedAlarms(t, s(), "", 10 * MIN)).toEqual([]);
   });
 });
