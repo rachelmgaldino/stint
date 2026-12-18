@@ -29,7 +29,7 @@ import { setLook } from "./look";
 import { DEMO, demoEvents } from "./demo";
 import { nextBreak } from "./breaks";
 import { pastIntentions } from "./intentions";
-import { closeTask, countSessions, partsOf, sessionKey, taskRecords } from "./tasks";
+import { closeTask, countSessions, sessionKey, taskRecords } from "./tasks";
 import { SIZE_STEP, cleanSize, setUiSize } from "./fit";
 import { DemoBanner } from "./components/DemoBanner";
 import { TestTag, UpdatePill } from "./components/UpdatePill";
@@ -170,66 +170,62 @@ export default function App() {
     setGoogle({ connected, calendars });
   }, []);
 
-  // Adds sessions that have no calendar event yet, oldest first. Running it
-  // again later retries anything that failed, for example while offline.
+  // Gives tasks that share a calendar event their own, then adds sessions that
+  // have no event yet, oldest first, one per task. Running it again later
+  // retries anything that failed, for example while offline.
   const syncPending = useCallback(async () => {
     const cal = settings.calendar;
-    if (!store || !google.connected || !cal.syncSessions || !cal.targetId || syncing.current) return;
+    if (!store || !google.connected || syncing.current) return;
     syncing.current = true;
     try {
+      // Also with sync off, like an edit: the shared events are on the calendar already.
+      await G.splitShared(store, google.calendars.map((c) => c.id));
+      if (!cal.syncSessions || !cal.targetId) return;
       const since = Math.max(cal.syncSince, Date.now() - 30 * 86_400_000);
-      const list = await store.unsynced(since);
-      const handled = new Set<number>();
-      for (const s of list) {
-        if (handled.has(s.id)) continue;
-        // A session with several tasks is one event that lists them.
-        const parts = partsOf(s, list);
-        for (const p of parts) handled.add(p.id);
+      for (const s of await store.unsynced(since)) {
         // Skipped ones stay unsynced, so turning their category back on adds them.
-        if (!G.syncs(parts[0], cal)) continue;
-        const c = categories.find((x) => x.id === parts[0].categoryId);
-        const eventId = await G.createEvent(cal.targetId, parts[0], c, parts);
-        for (const p of parts) await store.setGoogleEvent(p.id, cal.targetId, eventId);
+        if (!G.syncs(s, cal)) continue;
+        const c = categories.find((x) => x.id === s.categoryId);
+        const eventId = await G.createEvent(cal.targetId, s, c);
+        await store.setGoogleEvents([{ id: s.id, calendarId: cal.targetId, eventId }]);
       }
     } catch (e) {
       console.warn("calendar sync failed", e);
     } finally {
       syncing.current = false;
     }
-  }, [store, google.connected, settings.calendar, categories]);
+  }, [store, google.connected, google.calendars, settings.calendar, categories]);
 
   useEffect(() => {
     syncPending();
   }, [syncPending]);
 
-  /** The other tasks of the session `s` belongs to, with `s` as it is now (or left out when `gone`). */
-  const sessionParts = async (s: SessionRecord, gone = false): Promise<SessionRecord[]> => {
-    if (!store || s.partOf == null) return gone ? [] : [s];
-    const others = (await store.sessionsPartOf(s.partOf)).filter((o) => o.id !== s.id);
-    return partsOf(s, gone ? others : [...others, s]).filter((o) => !gone || o.id !== s.id);
-  };
+  /** A task as saved now: a split may have given it its own calendar event since `s` was loaded (G.splitShared). */
+  const asSaved = async (st: Store, s: SessionRecord) =>
+    s.partOf == null ? s : ((await st.sessionsPartOf(s.partOf)).find((o) => o.id === s.id) ?? s);
 
-  /** Keeps a session's existing calendar event in step with an edit, or with what's left after a task is deleted. */
-  const syncEdit = async (s: SessionRecord, gone = false) => {
-    if (!google.connected || !s.googleEventId || !s.googleCalendarId) return;
-    const parts = await sessionParts(s, gone);
-    if (gone && parts.length === 0) {
-      await G.deleteEvent(s.googleCalendarId, s.googleEventId).catch((e) => console.warn("calendar delete failed", e));
-      return;
-    }
-    const first = parts[0] ?? s;
-    // Moved into a category that isn't synced: take it off the calendar.
-    if (!G.syncs(first, settings.calendar)) {
-      try {
-        await G.deleteEvent(s.googleCalendarId, s.googleEventId);
-        for (const p of parts) await store?.setGoogleEvent(p.id, null, null);
-      } catch (e) {
-        console.warn("calendar delete failed", e);
+  /** Keeps a task's calendar event in step with an edit, or takes it off the calendar once the task is deleted (`edited` as saved before the delete). */
+  const syncEdit = async (edited: SessionRecord, gone = false) => {
+    if (!store || !google.connected) return;
+    const parts = edited.partOf == null ? [] : await store.sessionsPartOf(edited.partOf);
+    // The event ids as saved, not the dialog's copy. None, or no calendar (deleted by hand in Google): nothing to do.
+    const s = parts.find((o) => o.id === edited.id) ?? edited;
+    const { googleCalendarId: calendarId, googleEventId: eventId } = s;
+    if (!calendarId || !eventId) return;
+    // Other tasks of the session that still share this event (G.splitShared gives each its own).
+    const sharing = parts.filter((o) => o.id !== s.id && o.googleEventId === eventId);
+    const category = (r: SessionRecord) => categories.find((x) => x.id === r.categoryId);
+    try {
+      for (const step of G.editSteps(gone, G.syncs(s, settings.calendar), sharing.length)) {
+        if (step === "update") await G.updateEvent(calendarId, eventId, s, category(s));
+        else if (step === "takeOver") await G.updateEvent(calendarId, eventId, sharing[0], category(sharing[0]));
+        else if (step === "delete") await G.deleteEvent(calendarId, eventId);
+        else if (step === "detach") await store.setGoogleEvents([{ id: s.id, calendarId: null, eventId: null }]);
+        else syncPending();
       }
-      return;
+    } catch (e) {
+      console.warn("calendar edit failed", e);
     }
-    const c = categories.find((x) => x.id === first.categoryId);
-    await G.updateEvent(s.googleCalendarId, s.googleEventId, first, c, parts).catch((e) => console.warn("calendar update failed", e));
   };
 
   // Events from the visible Google calendars, or the demo's pretend calendar.
@@ -501,26 +497,32 @@ export default function App() {
     syncPending();
   };
 
-  /** A focus session cut in two tasks from the edit dialog: one event on the calendar still covers both. */
+  /** A focus session cut in two tasks from the edit dialog: each gets its own calendar event. */
   const splitSession = async (first: SessionRecord, second: SessionRecord) => {
     if (!store) return;
     await store.updateSessions([first]);
     const { id: _new, ...rest } = second;
     const [id] = await store.addSessions([rest]);
-    if (first.googleEventId && first.googleCalendarId) await store.setGoogleEvent(id, first.googleCalendarId, first.googleEventId);
+    // The new task shares the first one's event, and syncPending gives each its own, however old the session (G.splitShared).
+    // An event deleted by hand in Google (an id with no calendar) keeps both off the calendar.
+    const { googleCalendarId: calendarId, googleEventId: eventId } = await asSaved(store, first);
+    const shares = !!eventId && (!calendarId || G.syncs(second, settings.calendar));
+    if (shares) await store.setGoogleEvents([{ id, calendarId: calendarId ?? null, eventId }]);
     setEditing(null);
     refresh();
-    syncEdit(first);
+    // Otherwise only the first one's event changes: it ends earlier now.
+    if (!shares) syncEdit(first);
     syncPending();
   };
 
   const deleteSession = async (id: number) => {
     if (!store) return;
-    const gone = editing?.id === id ? editing : null;
+    // Read before it's deleted, for its calendar event.
+    const gone = editing?.id === id ? await asSaved(store, editing) : null;
     await store.deleteSession(id);
     setEditing(null);
     refresh();
-    // A task of a session with several keeps the event going for the rest.
+    // Its own event goes; one it still shares stays for the other tasks.
     if (gone) syncEdit(gone, true);
   };
 

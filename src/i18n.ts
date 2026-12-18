@@ -533,7 +533,6 @@ const en = {
     break: (d: string) => `Break: ${d}`,
     mood: (m: string) => `Mood: ${m}`,
     addedBy: "Added by Stint",
-    moreTasks: (task: string, n: number) => `${task} +${n}`,
   },
 };
 
@@ -1056,7 +1055,6 @@ const ptBR: Strings = {
     break: (d) => `Pausa: ${d}`,
     mood: (m) => `Humor: ${m}`,
     addedBy: "Adicionado pelo Stint",
-    moreTasks: (task, n) => `${task} +${n}`,
   },
 };
 
