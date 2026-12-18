@@ -46,6 +46,11 @@ function unconverted(events: G.CalendarEvent[], sessions: SessionRecord[]): G.Ca
   return done.size ? events.filter((e) => !done.has(G.eventKey(e))) : events;
 }
 
+/** When the last of `sessions` to end before `start` ended, for the start editor's overlap warning. */
+function lastEndBefore(sessions: SessionRecord[], start: number): number | null {
+  return sessions.reduce<number | null>((m, s) => (s.endedAt <= start && (m === null || s.endedAt > m) ? s.endedAt : m), null);
+}
+
 const liveKey = "stint-live";
 
 function loadLive(): Live {
@@ -803,10 +808,7 @@ export default function App() {
         }
       : null;
   const focusCount = countSessions(today);
-  const previousEnd =
-    timer.status === "idle"
-      ? null
-      : today.reduce<number | null>((m, s) => (s.endedAt <= timer.startedAt && (m === null || s.endedAt > m) ? s.endedAt : m), null);
+  const previousEnd = timer.status === "idle" ? null : lastEndBefore(today, timer.startedAt);
   const nextEvent =
     events
       .filter((e) => !e.allDay && e.start > now && startOfDay(e.start) === startOfDay(now))
@@ -910,6 +912,8 @@ export default function App() {
             onNextTask={nextTask}
           />
           <SideTracker
+            // A new one when a side task starts or ends, so an open start editor doesn't carry over to the next.
+            key={side ? "side" : "none"}
             side={side}
             now={now}
             categories={categories}
@@ -917,7 +921,13 @@ export default function App() {
             onStart={(intention, categoryId) => setLive((l) => ({ ...l, side: { timer: T.startFlow(Date.now()), intention, categoryId } }))}
             onPause={() => setLive((l) => (l.side ? { ...l, side: { ...l.side, timer: T.pause(l.side.timer, Date.now()) } } : l))}
             onResume={() => setLive((l) => (l.side ? { ...l, side: { ...l.side, timer: T.resume(l.side.timer, Date.now()) } } : l))}
+            previousEnd={side && side.timer.status !== "idle" ? lastEndBefore(today, side.timer.startedAt) : null}
+            onMoveStart={(ms) => setLive((l) => (l.side ? { ...l, side: { ...l.side, timer: T.moveStart(l.side.timer, ms, Date.now()) } } : l))}
             onStop={finishSide}
+            onDiscard={() => {
+              setLive(({ side: _gone, ...l }) => l);
+              setNotice(null);
+            }}
           />
           <TodayRibbon
             day={day}

@@ -4,9 +4,11 @@ import type { Side } from "../live";
 import type { PastIntention } from "../intentions";
 import * as T from "../timer";
 import { soft } from "../colors";
+import { clockTime } from "../dates";
 import { upClock } from "./TimerPane";
 import { IntentionField } from "./IntentionField";
-import { PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./icons";
+import { StartEditor } from "./StartEditor";
+import { ClockIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./icons";
 import { t } from "../i18n";
 
 type Props = {
@@ -18,8 +20,13 @@ type Props = {
   onStart(intention: string, categoryId: number | null): void;
   onPause(): void;
   onResume(): void;
+  /** When the last saved session today ended before it started, to warn about an overlap. */
+  previousEnd: number | null;
+  /** Say it really began at another time. */
+  onMoveStart(startedAt: number): void;
   /** Saves it as a focus session. */
   onStop(): void;
+  onDiscard(): void;
 };
 
 /**
@@ -31,6 +38,7 @@ export function SideTracker(p: Props) {
   const text = t();
   // The side task being named, before it starts.
   const [draft, setDraft] = useState<{ name: string; categoryId: number | null } | null>(null);
+  const [editingStart, setEditingStart] = useState(false);
 
   if (p.side) {
     const { timer, intention, categoryId } = p.side;
@@ -43,6 +51,17 @@ export function SideTracker(p: Props) {
         <span className="side-name" title={name}>
           {name}
         </span>
+        {timer.status !== "idle" && (
+          <button
+            className="task-start"
+            title={text.timer.changeStartLabel(clockTime(timer.startedAt))}
+            aria-label={text.timer.changeStartLabel(clockTime(timer.startedAt))}
+            onClick={() => setEditingStart(true)}
+          >
+            <ClockIcon />
+            {text.timer.since(clockTime(timer.startedAt))}
+          </button>
+        )}
         {timer.status === "paused" && <span className="side-paused">{text.timer.paused}</span>}
         <span className="side-clock">{upClock(T.elapsed(timer, p.now))}</span>
         {timer.status === "running" ? (
@@ -57,6 +76,21 @@ export function SideTracker(p: Props) {
         <button className="soft-button small" onClick={p.onStop}>
           <StopIcon /> {text.side.stop}
         </button>
+        <button className="quiet-link" onClick={p.onDiscard}>
+          {text.timer.discard}
+        </button>
+        {timer.status !== "idle" && editingStart && (
+          <StartEditor
+            timer={timer}
+            now={p.now}
+            previousEnd={p.previousEnd}
+            onSave={(ms) => {
+              p.onMoveStart(ms);
+              setEditingStart(false);
+            }}
+            onClose={() => setEditingStart(false)}
+          />
+        )}
       </section>
     );
   }
