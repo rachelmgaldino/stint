@@ -86,6 +86,33 @@ export type Stats = {
 
 const sum = (list: SessionRecord[]) => list.reduce((a, s) => a + s.focusedMs, 0);
 
+/**
+ * Focus time with sessions that overlap (a side task timed beside another)
+ * counted once: together they count the clock time they cover, or their focus
+ * added up when that is less. Exact without pauses; a pause while another
+ * session ran on can count up to its length too much, never too little.
+ * Sessions that don't overlap add up their focus as they are.
+ */
+export function focusTime(list: Pick<SessionRecord, "startedAt" | "endedAt" | "focusedMs">[]): number {
+  let total = 0;
+  // The run of overlapping sessions being added up: its clock span, focus and size.
+  let from = 0;
+  let to = -Infinity;
+  let focus = 0;
+  let n = 0;
+  const count = () => (n > 1 ? Math.min(to - from, focus) : focus);
+  for (const s of [...list].sort((a, b) => a.startedAt - b.startedAt)) {
+    if (s.startedAt >= to) {
+      total += count();
+      [from, to, focus, n] = [s.startedAt, s.endedAt, 0, 0];
+    }
+    to = Math.max(to, s.endedAt);
+    focus += s.focusedMs;
+    n++;
+  }
+  return total + count();
+}
+
 export function percentChange(current: number, previous: number): number | null {
   if (previous <= 0) return null;
   return ((current - previous) / previous) * 100;
@@ -127,11 +154,12 @@ export function computeStats(
   const breaks = sessions.filter((s) => s.kind === "break");
   const prevFocus = previous.filter((s) => s.kind === "focus");
   const prevBreaks = previous.filter((s) => s.kind === "break");
-  const totalFocus = sum(focus);
+  const totalFocus = focusTime(focus);
+  const prevTotal = focusTime(prevFocus);
   const totalBreak = sum(breaks);
   const all = totalFocus + totalBreak;
   const days = daysCounted(range, now);
-  const prevAvg = sum(prevFocus) / daysCounted(previousRange(range), now);
+  const prevAvg = prevTotal / daysCounted(previousRange(range), now);
 
   const byCategory = new Map<number, SessionRecord[]>();
   for (const s of focus) {
@@ -177,14 +205,14 @@ export function computeStats(
 
   const perDay: Stats["perDay"] = [];
   for (let d = range.from; d < range.to; d = addDays(d, 1)) {
-    perDay.push({ day: d, ms: sum(focus.filter((s) => startOfDay(s.startedAt) === d)) });
+    perDay.push({ day: d, ms: focusTime(focus.filter((s) => startOfDay(s.startedAt) === d)) });
   }
 
   return {
     totalFocus,
     totalBreak,
     avgFocusPerDay: totalFocus / days,
-    focusChange: percentChange(totalFocus, sum(prevFocus)),
+    focusChange: percentChange(totalFocus, prevTotal),
     breakChange: percentChange(totalBreak, sum(prevBreaks)),
     avgChange: percentChange(totalFocus / days, prevAvg),
     focusPerBreak: totalBreak > 0 ? totalFocus / totalBreak : null,

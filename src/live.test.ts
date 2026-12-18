@@ -34,6 +34,20 @@ describe("isLive", () => {
     expect(isLive({ ...live, timer: noPause })).toBe(false);
   });
 
+  it("takes a side task running or paused beside the main timer", () => {
+    const side = { timer: startFlow(T0 + MIN), intention: "Laundry", categoryId: 2 };
+    expect(isLive(saved({ ...live, side }))).toBe(true);
+    expect(isLive(saved({ ...live, side: { ...side, timer: pause(side.timer, T0 + 5 * MIN) } }))).toBe(true);
+    expect(isLive(saved({ timer: idle, intention: "", categoryId: null, side: { ...side, categoryId: null } }))).toBe(true);
+  });
+
+  it("drops a damaged side task, which would show a tracker that can't run", () => {
+    const side = { timer: startFlow(T0), intention: "Laundry", categoryId: 2 };
+    for (const bad of [null, {}, "Laundry", { ...side, timer: idle }, { ...side, timer: { ...side.timer, startedAt: "09:00" } }, { ...side, intention: 5 }, { ...side, categoryId: "2" }]) {
+      expect(isLive({ ...live, side: bad })).toBe(false);
+    }
+  });
+
   it("drops wrong fields around the timer", () => {
     expect(isLive({ ...live, intention: 5 })).toBe(false);
     expect(isLive({ ...live, categoryId: "1" })).toBe(false);

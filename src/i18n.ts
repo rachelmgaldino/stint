@@ -176,6 +176,13 @@ const en = {
     less: "5 minutes less",
     more: "5 minutes more",
   },
+  side: {
+    label: "Side task",
+    addHint: "Time a second task at the same time, like something in another category",
+    placeholder: "What else are you doing?",
+    start: "Start",
+    stop: "Stop and save",
+  },
   ribbon: {
     today: "Today",
     day: "Day",
@@ -699,6 +706,13 @@ const ptBR: Strings = {
     open: "Abrir o timer",
     less: "5 minutos a menos",
     more: "5 minutos a mais",
+  },
+  side: {
+    label: "Tarefa paralela",
+    addHint: "Cronometre uma segunda tarefa ao mesmo tempo, como algo de outra categoria",
+    placeholder: "O que mais você está fazendo?",
+    start: "Começar",
+    stop: "Parar e salvar",
   },
   ribbon: {
     today: "Hoje",

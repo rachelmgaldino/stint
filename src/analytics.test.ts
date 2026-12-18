@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactDuration, computeStats, daysCounted, nextRange, percentChange, previousRange, rangeFor, switchRange } from "./analytics";
+import { compactDuration, computeStats, daysCounted, focusTime, nextRange, percentChange, previousRange, rangeFor, switchRange } from "./analytics";
 import type { Category, SessionRecord } from "./store";
 
 const MIN = 60_000;
@@ -71,6 +71,44 @@ describe("ranges", () => {
   });
 });
 
+describe("focusTime", () => {
+  const at = (h: number, m: number) => new Date(2026, 9, 17, h, m).getTime();
+  const span = (from: number, to: number, focusMin: number) => ({ startedAt: from, endedAt: to, focusedMs: focusMin * MIN });
+
+  it("adds up sessions that don't overlap exactly, back-to-back tasks and pauses included", () => {
+    // 9:00–9:30, then Next task 9:30–10:00, then 11:00–11:20 with 5 minutes paused.
+    expect(focusTime([span(at(9, 0), at(9, 30), 30), span(at(9, 30), at(10, 0), 30), span(at(11, 0), at(11, 20), 15)])).toBe(75 * MIN);
+    expect(focusTime([])).toBe(0);
+  });
+
+  it("keeps a record's focus when it is longer than its clock time and nothing overlaps it", () => {
+    // Next task at 9:30, then the start moved to 9:40: the first task keeps its 30 minutes on a 9:30–9:30 record.
+    expect(focusTime([span(at(9, 30), at(9, 30), 30), span(at(9, 30), at(10, 0), 0)])).toBe(30 * MIN);
+  });
+
+  it("counts 20 minutes on two tasks at once as 20 minutes", () => {
+    expect(focusTime([span(at(9, 0), at(9, 20), 20), span(at(9, 0), at(9, 20), 20)])).toBe(20 * MIN);
+  });
+
+  it("counts overlapping sessions as the clock time they cover", () => {
+    // A side task 9:00–10:00 with a session 9:20–9:40 inside it.
+    expect(focusTime([span(at(9, 0), at(10, 0), 60), span(at(9, 20), at(9, 40), 20)])).toBe(60 * MIN);
+    // 9:00–9:30 and 9:20–10:00 cover 9:00–10:00.
+    expect(focusTime([span(at(9, 0), at(9, 30), 30), span(at(9, 20), at(10, 0), 40)])).toBe(60 * MIN);
+  });
+
+  it("counts their focus added up when that is less than the clock time", () => {
+    // 9:00–10:00 and 9:30–10:30 cover 90 minutes, but each was paused down to 20.
+    expect(focusTime([span(at(9, 0), at(10, 0), 20), span(at(9, 30), at(10, 30), 20)])).toBe(40 * MIN);
+  });
+
+  it("joins a chain of overlaps and keeps the sessions apart from it separate, in any order", () => {
+    // 9:00–10:00, 9:50–10:20 and 10:10–10:40 cover 9:00–10:40 (100 minutes); 11:00–11:10 adds 10.
+    const list = [span(at(10, 10), at(10, 40), 30), span(at(9, 0), at(10, 0), 60), span(at(11, 0), at(11, 10), 10), span(at(9, 50), at(10, 20), 30)];
+    expect(focusTime(list)).toBe(110 * MIN);
+  });
+});
+
 describe("computeStats", () => {
   const day = new Date(2026, 9, 17).getTime();
   const at = (h: number, m: number) => day + (h * 60 + m) * MIN;
@@ -116,6 +154,34 @@ describe("computeStats", () => {
       ["Study", 1],
       ["Peoplenity", 1],
       ["Hiring", 1],
+    ]);
+  });
+
+  it("counts focus on two tasks at once once, while categories and tasks keep their full time", () => {
+    // Payroll 9:00–10:00 and a side task 9:20–9:40 in another category: 60 minutes of focus, not 80.
+    const overlapping = [
+      session("focus", at(9, 0), 60, { intention: "Payroll" }),
+      session("focus", at(9, 20), 20, { intention: "Laundry", categoryId: 2 }),
+      session("break", at(10, 0), 10),
+    ];
+    // The day before: two tasks timed together 14:00–14:30, so 30 minutes.
+    const before = [session("focus", at(14, 0) - 86_400_000, 30), session("focus", at(14, 0) - 86_400_000, 30)];
+    const o = computeStats(range, overlapping, before, cats, at(21, 0));
+    expect(o.totalFocus).toBe(60 * MIN);
+    expect(o.avgFocusPerDay).toBe(60 * MIN);
+    expect(o.perDay).toEqual([{ day, ms: 60 * MIN }]);
+    // 60 against 30 the day before.
+    expect(o.focusChange).toBeCloseTo(100);
+    expect(o.avgChange).toBeCloseTo(100);
+    expect(o.focusPerBreak).toBeCloseTo(6);
+    expect(o.categories.map((c) => [c.name, c.ms / MIN, c.change])).toEqual([
+      ["Peoplenity", 60, 0],
+      ["Study", 20, null],
+      ["Break", 10, null],
+    ]);
+    expect(o.intentions.map((i) => [i.name, i.ms / MIN])).toEqual([
+      ["Payroll", 60],
+      ["Laundry", 20],
     ]);
   });
 
