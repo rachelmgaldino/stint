@@ -1430,6 +1430,12 @@ button.ribbon-seg:hover {
   flex: 1 1 280px;
 }
 
+/* The bar sits at the bottom of a window that doesn't scroll, so its suggestions open upward. */
+.side-tracker .intention-list {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
 .side-add {
   align-self: flex-start;
   display: inline-flex;
