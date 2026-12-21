@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactDuration, computeStats, daysCounted, focusTime, nextRange, percentChange, previousRange, rangeFor, switchRange } from "./analytics";
+import { compactDuration, computeStats, daysCounted, focusTime, nextRange, percentChange, previousRange, rangeFor, switchRange, withOverlaps } from "./analytics";
 import type { Category, SessionRecord } from "./store";
 
 const MIN = 60_000;
@@ -106,6 +106,73 @@ describe("focusTime", () => {
     // 9:00–10:00, 9:50–10:20 and 10:10–10:40 cover 9:00–10:40 (100 minutes); 11:00–11:10 adds 10.
     const list = [span(at(10, 10), at(10, 40), 30), span(at(9, 0), at(10, 0), 60), span(at(11, 0), at(11, 10), 10), span(at(9, 50), at(10, 20), 30)];
     expect(focusTime(list)).toBe(110 * MIN);
+  });
+});
+
+describe("withOverlaps", () => {
+  // Times in minutes. Each bar comes out as its name, the earlier bar it shares time with and how much of it is shared.
+  const bar = (name: string, from: number, to: number) => ({ name, start: from * MIN, end: to * MIN });
+  const laid = (...bars: ReturnType<typeof bar>[]) => withOverlaps(bars).map((b) => [b.bar.name, b.under?.name, b.shared]);
+
+  it("puts bars in start order, with nothing shared when they don't overlap", () => {
+    expect(laid(bar("b", 40, 60), bar("a", 0, 30))).toEqual([
+      ["a", undefined, 0],
+      ["b", undefined, 0],
+    ]);
+    expect(laid()).toEqual([]);
+  });
+
+  it("shares nothing when one starts as the other ends", () => {
+    expect(laid(bar("b", 30, 60), bar("a", 0, 30))).toEqual([
+      ["a", undefined, 0],
+      ["b", undefined, 0],
+    ]);
+  });
+
+  it("shares the whole of a bar inside another", () => {
+    expect(laid(bar("a", 0, 60), bar("b", 20, 40))).toEqual([
+      ["a", undefined, 0],
+      ["b", "a", 1],
+    ]);
+  });
+
+  it("shares the beginning of the later bar, as a fraction of that bar", () => {
+    // 20 to 30 is 10 of b's 40 minutes.
+    expect(laid(bar("b", 20, 60), bar("a", 0, 30))).toEqual([
+      ["a", undefined, 0],
+      ["b", "a", 0.25],
+    ]);
+  });
+
+  it("puts the longer first when two start together", () => {
+    expect(laid(bar("short", 0, 20), bar("long", 0, 60))).toEqual([
+      ["long", undefined, 0],
+      ["short", "long", 1],
+    ]);
+  });
+
+  it("takes the one that ends last when two are still running", () => {
+    // c is 30 to 70. First the one before last ends last (at 50), then the last one does, though it is the shorter.
+    expect(laid(bar("a", 0, 50), bar("b", 10, 40), bar("c", 30, 70))[2]).toEqual(["c", "a", 0.5]);
+    expect(laid(bar("a", 0, 40), bar("b", 20, 50), bar("c", 30, 70))[2]).toEqual(["c", "b", 0.5]);
+  });
+
+  it("finds a long bar still running behind one that ended", () => {
+    expect(laid(bar("a", 0, 60), bar("b", 10, 20), bar("c", 30, 50), bar("d", 60, 70))).toEqual([
+      ["a", undefined, 0],
+      ["b", "a", 1],
+      ["c", "a", 1],
+      ["d", undefined, 0],
+    ]);
+  });
+
+  it("shares nothing with a bar that has no length, and still finds the long one behind it", () => {
+    // Next task at 10, then the start moved later: the first task is saved as 10 to 10.
+    expect(laid(bar("none", 10, 10), bar("c", 20, 40), bar("a", 0, 60))).toEqual([
+      ["a", undefined, 0],
+      ["none", undefined, 0],
+      ["c", "a", 1],
+    ]);
   });
 });
 

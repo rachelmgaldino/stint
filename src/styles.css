@@ -1208,12 +1208,15 @@ main {
   background: var(--soft);
 }
 
-/* Sessions that overlap (a side task beside another) split the track into lanes. */
+/* The part a session shares with an earlier one (a side task beside another) is striped in both colours, over its own fill. */
 .ribbon-seg {
   position: absolute;
-  top: calc(var(--lane, 0) * 100% / var(--lanes, 1));
-  height: calc(100% / var(--lanes, 1));
+  top: 0;
+  bottom: 0;
   border-radius: 10px;
+  background:
+    repeating-linear-gradient(135deg, var(--seg) 0 6px, var(--under, transparent) 6px 12px) 0 0 / calc(var(--shared) * 100%) 100% no-repeat,
+    var(--fill, var(--seg));
 }
 
 button.ribbon-seg:hover {
@@ -1221,7 +1224,7 @@ button.ribbon-seg:hover {
 }
 
 .ribbon-seg.live {
-  background: repeating-linear-gradient(
+  --fill: repeating-linear-gradient(
     135deg,
     var(--seg) 0 8px,
     color-mix(in oklab, var(--seg) 82%, var(--text)) 8px 16px
