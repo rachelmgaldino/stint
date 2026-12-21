@@ -8,7 +8,7 @@ import { clockTime } from "../dates";
 import { upClock } from "./TimerPane";
 import { IntentionField } from "./IntentionField";
 import { StartEditor } from "./StartEditor";
-import { ClockIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./icons";
+import { ArrowToTopIcon, ClockIcon, PauseIcon, PlayIcon, PlusIcon, StopIcon } from "./icons";
 import { t } from "../i18n";
 
 type Props = {
@@ -27,6 +27,8 @@ type Props = {
   /** Saves it as a focus session. */
   onStop(): void;
   onDiscard(): void;
+  /** Move it to the main timer as it is; absent while the main timer runs. */
+  onMakeMain?(): void;
 };
 
 /**
@@ -55,17 +57,25 @@ export function SideTracker(p: Props) {
               {name}
             </span>
           </span>
-          {timer.status !== "idle" && (
-            <button
-              className="task-start"
-              title={text.timer.changeStartLabel(clockTime(timer.startedAt))}
-              aria-label={text.timer.changeStartLabel(clockTime(timer.startedAt))}
-              onClick={() => setEditingStart(true)}
-            >
-              <ClockIcon />
-              {text.timer.since(clockTime(timer.startedAt))}
-            </button>
-          )}
+          <span className="task-card-tools">
+            {p.onMakeMain && (
+              <button className="task-start" title={text.side.makeMainHint} aria-label={text.side.makeMainHint} onClick={p.onMakeMain}>
+                <ArrowToTopIcon />
+                <span className="desk-only">{text.side.makeMain}</span>
+              </button>
+            )}
+            {timer.status !== "idle" && (
+              <button
+                className="task-start"
+                title={text.timer.changeStartLabel(clockTime(timer.startedAt))}
+                aria-label={text.timer.changeStartLabel(clockTime(timer.startedAt))}
+                onClick={() => setEditingStart(true)}
+              >
+                <ClockIcon />
+                {text.timer.since(clockTime(timer.startedAt))}
+              </button>
+            )}
+          </span>
         </div>
         <div className="task-card-foot">
           <span className="task-card-tools">
