@@ -928,6 +928,12 @@ export default function App() {
               setLive(({ side: _gone, ...l }) => l);
               setNotice(null);
             }}
+            // The side task becomes the main session as it is (start, pauses, flow); nothing is saved.
+            onMakeMain={
+              timer.status === "idle"
+                ? () => setLive((l) => (l.side && l.timer.status === "idle" ? { timer: l.side.timer, intention: l.side.intention, categoryId: l.side.categoryId, done: [] } : l))
+                : undefined
+            }
           />
           <TodayRibbon
             day={day}

@@ -373,6 +373,11 @@
     flex-basis: 100%;
   }
 
+  /* The task's name gets the room; the bar's region keeps "Side task" as its name. */
+  .side-label {
+    display: none;
+  }
+
   .stage-side > .start-edit-button {
     align-self: center;
   }

@@ -160,6 +160,12 @@ export const DownloadIcon = () => (
   </svg>
 );
 
+export const ArrowToTopIcon = () => (
+  <svg {...base} width={16} height={16}>
+    <path d="M12 20V9M7 14l5-5 5 5M5 4h14" />
+  </svg>
+);
+
 export const CopyIcon = () => (
   <svg {...base} width={16} height={16}>
     <rect x="8" y="8" width="12" height="12" rx="3" />

@@ -182,6 +182,8 @@ const en = {
     placeholder: "What else are you doing?",
     start: "Start",
     stop: "Stop and save",
+    makeMain: "Make main",
+    makeMainHint: "Make it the main task",
   },
   ribbon: {
     today: "Today",
@@ -713,6 +715,8 @@ const ptBR: Strings = {
     placeholder: "O que mais você está fazendo?",
     start: "Começar",
     stop: "Parar e salvar",
+    makeMain: "Tornar principal",
+    makeMainHint: "Tornar a tarefa principal",
   },
   ribbon: {
     today: "Hoje",
