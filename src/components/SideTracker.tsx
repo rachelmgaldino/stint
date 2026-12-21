@@ -44,41 +44,52 @@ export function SideTracker(p: Props) {
     const { timer, intention, categoryId } = p.side;
     const category = p.categories.find((c) => c.id === categoryId);
     const name = intention || category?.name || text.focus;
+    // Two rows like the task card's: what and since when, then the time and the actions.
     return (
       <section className="side-tracker" aria-label={text.side.label}>
-        <span className="side-label">{text.side.label}</span>
-        {category && <span className="dot" style={{ background: soft(category.color) }} />}
-        <span className="side-name" title={name}>
-          {name}
-        </span>
-        {timer.status !== "idle" && (
-          <button
-            className="task-start"
-            title={text.timer.changeStartLabel(clockTime(timer.startedAt))}
-            aria-label={text.timer.changeStartLabel(clockTime(timer.startedAt))}
-            onClick={() => setEditingStart(true)}
-          >
-            <ClockIcon />
-            {text.timer.since(clockTime(timer.startedAt))}
-          </button>
-        )}
-        {timer.status === "paused" && <span className="side-paused">{text.timer.paused}</span>}
-        <span className="side-clock">{upClock(T.elapsed(timer, p.now))}</span>
-        {timer.status === "running" ? (
-          <button className="soft-button small" aria-label={text.timer.pause} title={text.timer.pause} onClick={p.onPause}>
-            <PauseIcon />
-          </button>
-        ) : (
-          <button className="soft-button small" aria-label={text.timer.resume} title={text.timer.resume} onClick={p.onResume}>
-            <PlayIcon />
-          </button>
-        )}
-        <button className="soft-button small" onClick={p.onStop}>
-          <StopIcon /> {text.side.stop}
-        </button>
-        <button className="quiet-link" onClick={p.onDiscard}>
-          {text.timer.discard}
-        </button>
+        <div className="task-card-top">
+          <span className="side-what">
+            <span className="side-label">{text.side.label}</span>
+            {category && <span className="dot" style={{ background: soft(category.color) }} />}
+            <span className="side-name" title={name}>
+              {name}
+            </span>
+          </span>
+          {timer.status !== "idle" && (
+            <button
+              className="task-start"
+              title={text.timer.changeStartLabel(clockTime(timer.startedAt))}
+              aria-label={text.timer.changeStartLabel(clockTime(timer.startedAt))}
+              onClick={() => setEditingStart(true)}
+            >
+              <ClockIcon />
+              {text.timer.since(clockTime(timer.startedAt))}
+            </button>
+          )}
+        </div>
+        <div className="task-card-foot">
+          <span className="task-card-tools">
+            <span className="side-clock">{upClock(T.elapsed(timer, p.now))}</span>
+            {timer.status === "paused" && <span className="side-paused">{text.timer.paused}</span>}
+          </span>
+          <span className="task-card-tools side-actions">
+            <button className="quiet-link" onClick={p.onDiscard}>
+              {text.timer.discard}
+            </button>
+            {timer.status === "running" ? (
+              <button className="soft-button small" aria-label={text.timer.pause} title={text.timer.pause} onClick={p.onPause}>
+                <PauseIcon />
+              </button>
+            ) : (
+              <button className="soft-button small" aria-label={text.timer.resume} title={text.timer.resume} onClick={p.onResume}>
+                <PlayIcon />
+              </button>
+            )}
+            <button className="soft-button small" onClick={p.onStop}>
+              <StopIcon /> {text.side.stop}
+            </button>
+          </span>
+        </div>
         {timer.status !== "idle" && editingStart && (
           <StartEditor
             timer={timer}

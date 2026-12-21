@@ -351,6 +351,28 @@
     gap: 4px 16px;
   }
 
+  /* The side task's time, pause and Stop and save on one row, with Discard under
+     them like the stage's links. */
+  .side-tracker .task-card-foot {
+    flex-wrap: wrap;
+  }
+
+  /* The time takes what the buttons leave; short of room, "Paused" goes under it. */
+  .side-tracker .task-card-foot > :first-child {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .side-actions {
+    display: contents;
+  }
+
+  .side-actions .quiet-link {
+    order: 1;
+    flex-basis: 100%;
+  }
+
   .stage-side > .start-edit-button {
     align-self: center;
   }

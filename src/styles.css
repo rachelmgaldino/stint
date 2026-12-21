@@ -1365,25 +1365,32 @@ button.ribbon-seg:hover {
   background: var(--surface);
 }
 
-/* Side task: a slim bar between the timer and the day ribbon. */
+/* Side task: a bar between the timer and the day ribbon, in two rows like the task card. */
 .side-tracker {
   flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
-  padding: 10px 12px 10px 20px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 12px 20px;
   border-radius: 26px;
   background: var(--surface);
+}
+
+/* Label, dot and name; the name gives way to the start. */
+.side-what {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .side-label {
   font-family: var(--heading);
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .side-name {
-  flex: 1 1 0;
   min-width: 0;
   font-weight: 700;
   white-space: nowrap;
@@ -1412,7 +1419,10 @@ button.ribbon-seg:hover {
 
 /* Naming it: the field takes the row; the chips and buttons wrap under it when short of room. */
 .side-tracker.naming {
+  flex-direction: row;
+  flex-wrap: wrap;
   align-items: flex-end;
+  gap: 10px 12px;
   padding: 14px 16px 14px 20px;
 }
 
