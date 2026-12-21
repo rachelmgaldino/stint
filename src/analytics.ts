@@ -113,6 +113,24 @@ export function focusTime(list: Pick<SessionRecord, "startedAt" | "endedAt" | "f
   return total + count();
 }
 
+/**
+ * Bars on one track in the order to draw them: by start, the longer first when
+ * two start together. The time a bar shares with an earlier one is then always
+ * its own beginning: `shared` is how much of the bar that is, from 0 to 1, and
+ * `under` the earlier one (the one that ends last when several still run).
+ */
+export function withOverlaps<B extends { start: number; end: number }>(bars: B[]): { bar: B; under?: B; shared: number }[] {
+  let last: B | undefined;
+  return [...bars]
+    .sort((a, b) => a.start - b.start || b.end - a.end)
+    .map((bar) => {
+      const under = last && Math.min(last.end, bar.end) > bar.start ? last : undefined;
+      const shared = under ? (Math.min(under.end, bar.end) - bar.start) / (bar.end - bar.start) : 0;
+      if (!last || bar.end > last.end) last = bar;
+      return { bar, under, shared };
+    });
+}
+
 export function percentChange(current: number, previous: number): number | null {
   if (previous <= 0) return null;
   return ((current - previous) / previous) * 100;

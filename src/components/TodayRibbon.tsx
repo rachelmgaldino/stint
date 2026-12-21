@@ -3,7 +3,7 @@ import type { Category, SessionRecord } from "../store";
 import { addDays, clockTime, dayLabel, startOfDay, timeRange, weekDays } from "../dates";
 import { formatDuration } from "../timer";
 import { eventLanes, type CalendarEvent } from "../google";
-import { focusTime } from "../analytics";
+import { focusTime, withOverlaps } from "../analytics";
 import { soft } from "../colors";
 import { PlusIcon } from "./icons";
 import { formatDate, t } from "../i18n";
@@ -46,11 +46,6 @@ export function TodayRibbon({ day, now, week, categories, live, events, compact,
   const liveFocus = shownLive.filter((l) => l.kind === "focus").map((l) => ({ startedAt: l.startedAt, endedAt: now, focusedMs: l.focusedMs }));
   const dayTotal = focusTotal(sessions, liveFocus);
   const timed = eventLanes(events.filter((e) => !e.allDay && e.end > day && e.start < addDays(day, 1)));
-  // Sessions that overlap (a side task beside another) sit in lanes one above the other.
-  const laned = eventLanes([
-    ...sessions.map((s) => ({ start: s.startedAt, end: s.endedAt, session: s })),
-    ...shownLive.map((l) => ({ start: l.startedAt, end: now, live: l })),
-  ]);
 
   // Hours shown: 08 to 20, widened to fit everything on the day, in steps of two.
   const hoursOf = (ms: number) => Math.min(24, Math.max(0, (ms - day) / HOUR));
@@ -91,26 +86,33 @@ export function TodayRibbon({ day, now, week, categories, live, events, compact,
     );
   });
 
+  const bars = withOverlaps([
+    // Cut at midnight like the ribbon, so the shared part is a fraction of the bar as drawn.
+    ...sessions.map((s) => ({ start: s.startedAt, end: Math.min(s.endedAt, addDays(day, 1)), color: colorOf(s), session: s })),
+    ...shownLive.map((l) => ({ start: l.startedAt, end: now, color: l.color, live: l })),
+  ]);
+
   const segments = (
     <>
-      {laned.map(({ event: item, lane, lanes }) => {
-        if ("live" in item) {
-          const l = item.live;
+      {bars.map(({ bar, under, shared }) => {
+        const style = { ...place(bar.start, bar.end), "--seg": bar.color, "--under": under?.color, "--shared": shared } as CSSProperties;
+        if ("live" in bar) {
+          const l = bar.live;
           return (
             <div
               key={`live${l.startedAt}`}
               className="ribbon-seg live"
-              style={{ ...place(l.startedAt, now), "--seg": l.color, "--lane": lane, "--lanes": lanes } as CSSProperties}
+              style={style}
               title={text.ribbon.since(l.title, clockTime(l.startedAt))}
             />
           );
         }
-        const s = item.session;
+        const s = bar.session;
         return (
           <button
             key={s.id}
             className="ribbon-seg"
-            style={{ ...place(s.startedAt, s.endedAt), background: colorOf(s), "--lane": lane, "--lanes": lanes } as CSSProperties}
+            style={style}
             onClick={() => onOpen(s)}
             title={`${titleOf(s)}${s.intention ? `: ${s.intention}` : ""}, ${timeRange(s.startedAt, s.endedAt)}`}
             aria-label={`${titleOf(s)}${s.intention ? `: ${s.intention}` : ""}, ${timeRange(s.startedAt, s.endedAt)}`}
