@@ -34,7 +34,7 @@ type Props = {
 const focusTotal = (list: SessionRecord[], running: Pick<SessionRecord, "startedAt" | "endedAt" | "focusedMs">[] = []) =>
   focusTime([...list.filter((s) => s.kind === "focus"), ...running]);
 
-/** The day as a horizontal ribbon, from 08 to 20 unless sessions fall outside that. */
+/** The day as a horizontal ribbon, from 08 to 20 or wider. */
 export function TodayRibbon({ day, now, week, categories, live, events, compact, onEvent, onDay, onOpen, onAdd }: Props) {
   const today = startOfDay(now);
   const isToday = day === today;
@@ -47,12 +47,13 @@ export function TodayRibbon({ day, now, week, categories, live, events, compact,
   const dayTotal = focusTotal(sessions, liveFocus);
   const timed = eventLanes(events.filter((e) => !e.allDay && e.end > day && e.start < addDays(day, 1)));
 
-  // Hours shown: 08 to 20, widened to fit everything on the day, in steps of two.
+  // Hours shown: 08 to 20, widened to fit everything on the day and, today, the current time, in steps of two.
   const hoursOf = (ms: number) => Math.min(24, Math.max(0, (ms - day) / HOUR));
   const marks = [
     ...sessions.flatMap((s) => [hoursOf(s.startedAt), hoursOf(s.endedAt)]),
     ...timed.flatMap(({ event: e }) => [hoursOf(e.start), hoursOf(e.end)]),
-    ...shownLive.flatMap((l) => [hoursOf(l.startedAt), hoursOf(now)]),
+    ...shownLive.map((l) => hoursOf(l.startedAt)),
+    ...(isToday ? [hoursOf(now)] : []),
   ];
   let from = Math.min(8, ...marks.map((h) => Math.floor(h / 2) * 2));
   let to = Math.max(20, ...marks.map((h) => Math.ceil(h / 2) * 2));
