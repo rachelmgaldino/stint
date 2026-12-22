@@ -1,6 +1,6 @@
 [package]
 name = "stint"
-version = "1.16.0"
+version = "1.17.0"
 description = "A focus timer with session reflections"
 edition = "2021"
 
