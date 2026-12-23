@@ -520,9 +520,24 @@
     align-items: stretch;
   }
 
+  .period-sum {
+    gap: 12px;
+    padding: 0 2px 2px;
+  }
+
+  .period-sum .sum-total {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .period-sum .sum-breaks {
+    flex-wrap: wrap;
+    gap: 2px 9px;
+  }
+
   .when-card,
+  .time-went,
   .list-card {
-    flex: 0 0 auto;
     padding: 16px 14px;
     border-radius: 28px;
   }
@@ -530,7 +545,7 @@
   .when-card .card-head {
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
+    gap: 8px;
   }
 
   .when-days {
@@ -582,12 +597,10 @@
     font-size: 10px;
   }
 
-  .entries,
-  .top-row .entries {
-    flex: 0 0 auto;
+  .entries {
+    flex: none;
     height: auto;
     min-height: 0;
-    max-height: none;
     overflow: visible;
   }
 
@@ -615,66 +628,6 @@
   .when-goal span {
     width: 5px;
     height: 5px;
-  }
-
-  /* Breakdown tables become two-line rows: name and time, then the bar with share and change. */
-  .table-card {
-    flex: 0 0 auto;
-    padding: 16px 14px;
-    border-radius: 28px;
-  }
-
-  .breakdown thead {
-    display: none;
-  }
-
-  .breakdown tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    column-gap: 10px;
-    align-items: center;
-    padding: 10px 0;
-    border-top: 1px dashed var(--line);
-  }
-
-  .breakdown td {
-    padding: 0;
-    border: 0;
-    white-space: nowrap;
-  }
-
-  .breakdown td:first-child {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    width: auto;
-    white-space: normal;
-    min-width: 0;
-  }
-
-  .breakdown td:last-child {
-    grid-column: 2 / span 2;
-    grid-row: 1;
-    font-size: 15px;
-  }
-
-  .breakdown td:nth-child(2),
-  .breakdown td:nth-child(3) {
-    grid-row: 2;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--muted);
-  }
-
-  .breakdown td:nth-child(2) {
-    grid-column: 2;
-  }
-
-  .breakdown td:nth-child(3) {
-    grid-column: 3;
-  }
-
-  .breakdown.intentions td:nth-child(3)::before {
-    content: "×";
   }
 
   .week-strip {

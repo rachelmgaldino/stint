@@ -54,6 +54,9 @@ export function nextRange(r: Range, now?: number): Range {
   return shiftRange(r, 1, now);
 }
 
+/** The category Analytics is narrowed to: its id, null for focus without one, or "all". */
+export type Filter = number | null | "all";
+
 export type TaskRow = { key: string; name: string; ms: number; sessions: number; days: number };
 
 export type CategoryRow = {
@@ -93,9 +96,9 @@ export type Stats = {
   perDay: { day: number; ms: number }[];
 };
 
-const sum = (list: SessionRecord[]) => list.reduce((a, s) => a + s.focusedMs, 0);
+export const sum = (list: SessionRecord[]) => list.reduce((a, s) => a + s.focusedMs, 0);
 
-function groupBy<K>(list: SessionRecord[], keyOf: (s: SessionRecord) => K): Map<K, SessionRecord[]> {
+export function groupBy<K>(list: SessionRecord[], keyOf: (s: SessionRecord) => K): Map<K, SessionRecord[]> {
   const groups = new Map<K, SessionRecord[]>();
   for (const s of list) groups.set(keyOf(s), [...(groups.get(keyOf(s)) ?? []), s]);
   return groups;
@@ -167,10 +170,18 @@ export function averageDay(focus: SessionRecord[]): number | null {
   return totals.length ? totals.reduce((a, ms) => a + ms, 0) / totals.length : null;
 }
 
-/** The task of a focus session, called by its category, or "Focus", when it has no name. The same name in two categories is two tasks. */
-export function taskOf(s: SessionRecord, c: Category | undefined): Pick<TaskRow, "key" | "name"> {
-  const name = s.intention.trim() || c?.name || t().focus;
-  return { key: `${s.categoryId} ${name}`, name };
+/** What a category is called and the fill it is drawn in. */
+export function categoryLook(id: number | null, byId: Map<number, Category>): Pick<CategoryRow, "name" | "color"> {
+  if (id === null) return { name: t().report.noCategory, color: "var(--placeholder)" };
+  const c = byId.get(id);
+  return c ? { name: c.name, color: soft(c.color) } : { name: t().analytics.removedCategory, color: "var(--placeholder)" };
+}
+
+/** What a session was spent on: its task, called by its category, or "Focus", when it has no name. The same name in two categories is two tasks. */
+export function taskOf(s: SessionRecord, byId: Map<number, Category>): Pick<TaskRow, "key" | "name"> {
+  const category = s.categoryId !== null ? byId.get(s.categoryId)?.name : undefined;
+  const name = s.kind === "break" ? t().break : s.intention.trim() || category || t().focus;
+  return { key: `${s.kind} ${s.categoryId} ${name}`, name };
 }
 
 function categoryWithMost(focus: SessionRecord[], rating: number, names: Map<number, Category>): string | null {
@@ -209,18 +220,16 @@ export function computeStats(
   const categoryRows: CategoryRow[] = [...groupBy(focus, (s) => s.categoryId).entries()]
     .map(([id, list]) => {
       const ms = sum(list);
-      const c = id !== null ? names.get(id) : undefined;
       return {
         key: id,
-        name: id === null ? t().report.noCategory : (c?.name ?? t().analytics.removedCategory),
-        color: c ? soft(c.color) : "var(--placeholder)",
+        ...categoryLook(id, names),
         ms,
         ratio: added ? ms / added : 0,
         change: percentChange(ms, sum(prevFocus.filter((s) => s.categoryId === id))),
-        tasks: [...groupBy(list, (s) => taskOf(s, c).key).entries()]
+        tasks: [...groupBy(list, (s) => taskOf(s, names).key).entries()]
           .map(([key, parts]) => ({
             key,
-            name: taskOf(parts[0], c).name,
+            name: taskOf(parts[0], names).name,
             ms: sum(parts),
             sessions: parts.length,
             days: new Set(parts.map((s) => startOfDay(s.startedAt))).size,
