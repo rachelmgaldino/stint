@@ -109,6 +109,8 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [categories, setCategories] = useState<Category[]>([]);
+  // Removed ones too, so Analytics still names the category of past sessions.
+  const [allCategories, setAllCategories] = useState<Category[]>([]);
   const [view, setView] = useState<View>("timer");
   const [live, setLive] = useState<Live>(loadLive);
   const [plannedMin, setPlannedMin] = useState(defaultSettings.focusMinutes);
@@ -276,6 +278,10 @@ export default function App() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    store?.allCategories().then(setAllCategories);
+  }, [store, categories]);
 
   // The Today ribbon follows the date over to the new day when it was on today.
   const lastToday = useRef(todayStart);
@@ -955,10 +961,10 @@ export default function App() {
           sessions={rangeData.sessions}
           previous={rangeData.previous}
           week={rangeData.week}
-          categories={categories}
+          categories={allCategories}
           now={now}
           dailyGoal={settings.dailyGoal}
-          events={unconverted(rangeEvents, rangeData.sessions)}
+          events={unconverted(rangeEvents, rangeData.week)}
           onRange={setRange}
           onOpen={setEditing}
           onEvent={setOpenEvent}

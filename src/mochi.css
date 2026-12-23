@@ -176,8 +176,3 @@
 :root[data-look="mochi"] .focus-stage .squishy.apricot {
   --lip: #a8722c;
 }
-
-/* Mochi's fur matches the focus card, so a soft shadow lifts Mochi off it. */
-:root[data-look="mochi"] .tile.apricot .pip {
-  filter: drop-shadow(0 4px 6px rgb(35 54 44 / 0.45));
-}

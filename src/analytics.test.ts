@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactDuration, computeStats, daysCounted, focusTime, nextRange, percentChange, previousRange, rangeFor, switchRange, withOverlaps } from "./analytics";
+import { compactDuration, computeStats, daysCounted, focusTime, nextRange, percentChange, previousRange, rangeFor, switchRange, taskOf, withOverlaps } from "./analytics";
 import type { Category, SessionRecord } from "./store";
 
 const MIN = 60_000;
@@ -260,6 +260,11 @@ describe("computeStats", () => {
     ]);
   });
 
+  it("says a category is gone when it isn't in the list", () => {
+    const o = computeStats(range, [session("focus", at(9, 0), 60, { categoryId: 9 })], [], cats, at(21, 0));
+    expect(o.categories.map((c) => c.name)).toEqual(["Removed category"]);
+  });
+
   it("lists tasks inside their category, most time first, with their sessions and days", () => {
     const tomorrow = 86_400_000;
     const list = [
@@ -285,6 +290,13 @@ describe("computeStats", () => {
     const list = [session("focus", at(9, 0), 60, { categoryId: 2 }), session("focus", at(11, 0), 30, { categoryId: null })];
     const o = computeStats(range, list, [], cats, at(21, 0));
     expect(o.categories.map((c) => c.tasks.map((task) => task.name))).toEqual([["Study"], ["Focus"]]);
+  });
+
+  it("calls a break Break, and never takes it for a task", () => {
+    const byId = new Map(cats.map((c) => [c.id, c]));
+    const rest = taskOf(session("break", at(9, 0), 10), byId);
+    expect(rest.name).toBe("Break");
+    expect(rest.key).not.toBe(taskOf(session("focus", at(9, 0), 10, { categoryId: null, intention: "Break" }), byId).key);
   });
 
   it("averages only the days with focus", () => {
