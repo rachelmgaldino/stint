@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { categoryLook, shortDuration, sum, type Filter, type Picked } from "../analytics";
+import { categoryLook, shortDuration, sum, timesOf, type Filter, type Picked } from "../analytics";
 import { beadsOf, dayStory, eventsOn, type InStory, type StoryRow } from "../beads";
 import { clockTime, startOfDay, timeRange } from "../dates";
 import { countable, eventKey, type CalendarEvent } from "../google";
@@ -8,7 +8,7 @@ import { copyText, saveReport } from "../platform";
 import { dayCsv, daySummary, isoDay } from "../report";
 import type { Category, SessionRecord } from "../store";
 import { joinParts } from "../tasks";
-import { Beads } from "./Beads";
+import { Beads, LiveDot } from "./Beads";
 import { CalendarIcon, CoffeeIcon, CopyIcon, DownloadIcon, PlusIcon } from "./icons";
 import { Pip } from "./Pip";
 import { Entry } from "./SessionList";
@@ -172,10 +172,11 @@ export function DayAnalytics({ day, now, sessions, listed, total, events, catego
           <div className={lit(s) ? "story-break" : "story-break muted"}>
             <button aria-pressed={on} onClick={pick}>
               <strong>{t().break}</strong>
-              <span className="muted">{timeRange(s.startedAt, s.endedAt)}</span>
+              {s.live === "running" && <LiveDot />}
+              <span className="muted">{timesOf(s)}</span>
               <span className="entry-len">{shortDuration(s.focusedMs)}</span>
             </button>
-            {on && (
+            {on && !s.live && (
               <button className="chip-button" onClick={() => onOpen(s)}>
                 {text.editSession}
               </button>
@@ -270,7 +271,7 @@ export function DayAnalytics({ day, now, sessions, listed, total, events, catego
                   {text.showWholeDay}
                 </button>
               )}
-              <DayExport day={day} sessions={sessions} categories={categories} />
+              <DayExport day={day} sessions={sessions.filter((s) => !s.live)} categories={categories} />
               <button className="chip-button" aria-pressed={notesOnly} onClick={() => setNotesOnly(!notesOnly)}>
                 {text.notesOnly}
               </button>

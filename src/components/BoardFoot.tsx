@@ -1,5 +1,5 @@
-import { categoryLook, shortDuration, splitDay, taskOf, type CategoryRow, type Filter, type Picked, type Range, type Stats } from "../analytics";
-import { longDay, startOfDay, timeRange } from "../dates";
+import { categoryLook, shortDuration, splitDay, taskOf, timesOf, type CategoryRow, type Filter, type Picked, type Range, type Stats } from "../analytics";
+import { longDay, startOfDay } from "../dates";
 import { locale, t } from "../i18n";
 import type { Category, SessionRecord } from "../store";
 import { Dot } from "./Beads";
@@ -48,7 +48,7 @@ export function BoardFoot({ range, now, before, stats, averageBefore, shown, row
     ? {
         name: taskOf(session, byId).name,
         color: session.kind === "break" ? "var(--matcha)" : categoryLook(session.categoryId, byId).color,
-        note: [longDay(session.startedAt), timeRange(session.startedAt, session.endedAt), shortDuration(session.focusedMs)].join(", "),
+        note: [longDay(session.startedAt), timesOf(session), shortDuration(session.focusedMs)].join(", "),
       }
     : task
       ? {

@@ -36,7 +36,7 @@ import { DemoBanner } from "./components/DemoBanner";
 import { TestTag, UpdatePill } from "./components/UpdatePill";
 import { useUpdater } from "./updates";
 import { openMain, useFloatTimer, type FloatAction, type FloatState } from "./float";
-import { isLive, type Live } from "./live";
+import { isLive, withLive, type Live } from "./live";
 
 type View = "timer" | "analytics" | "settings";
 
@@ -961,8 +961,8 @@ export default function App() {
       ) : view === "analytics" ? (
         <AnalyticsView
           range={range}
-          sessions={rangeData.sessions}
-          previous={rangeData.previous}
+          sessions={withLive(rangeData.sessions, live, range, now)}
+          previous={withLive(rangeData.previous, live, previousRange(around), now)}
           categories={allCategories}
           now={now}
           events={unconverted(rangeEvents, rangeData.week)}

@@ -1,12 +1,12 @@
 import type { CSSProperties } from "react";
-import { categoryLook, dayTime, focusTime, shortDuration, taskOf, type Picked, type Range } from "../analytics";
+import { categoryLook, dayTime, focusTime, shortDuration, taskOf, timesOf, type Picked, type Range } from "../analytics";
 import { boardHours, eventsOn, stringsOf, toneOf, type OnString, type Paint } from "../beads";
 import { tone } from "../colors";
 import { startOfDay, timeRange, weekDays } from "../dates";
 import { eventKey, type CalendarEvent } from "../google";
 import { capitalize, formatDate, t } from "../i18n";
 import type { Category, SessionRecord } from "../store";
-import { Beads, BoardTip } from "./Beads";
+import { Beads, BoardTip, LiveDot } from "./Beads";
 import { CoffeeIcon } from "./icons";
 
 const MIN = 60_000;
@@ -93,7 +93,7 @@ export function WeekBoard({ range, now, sessions, shown, byId, events, picked, o
     const s = x.session;
     const isBreak = s.kind === "break";
     const { key, name } = taskOf(s, byId);
-    const when = timeRange(s.startedAt, s.endedAt);
+    const when = timesOf(s);
     const on = isPicked(s);
     const dim = onePicked && !on;
     const middle = at((x.start + x.end) / 2);
@@ -137,6 +137,7 @@ export function WeekBoard({ range, now, sessions, shown, byId, events, picked, o
       >
         {x.paint.map(draw)}
         <span className="pick-ring" aria-hidden="true" />
+        {s.live === "running" && <LiveDot />}
         {bands}
         {on && <span className={`run-time${middle < 5 ? " first" : middle > 95 ? " last" : ""}`}>{when}</span>}
         <BoardTip name={isBreak ? `${name} ${shortDuration(s.focusedMs)}` : name} detail={when} />

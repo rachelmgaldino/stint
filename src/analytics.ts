@@ -1,4 +1,4 @@
-import { addDays, startOfDay, startOfWeek } from "./dates";
+import { addDays, clockTime, startOfDay, startOfWeek, timeRange } from "./dates";
 import type { Category, SessionRecord } from "./store";
 import { soft } from "./colors";
 import { t } from "./i18n";
@@ -173,6 +173,10 @@ export function taskOf(s: SessionRecord, byId: Map<number, Category>): Pick<Task
   const name = s.kind === "break" ? t().break : s.intention.trim() || category || t().focus;
   return { key: `${s.kind} ${s.categoryId} ${name}`, name };
 }
+
+/** A session's times: "1:41 to 2:11 PM", or "3:52 PM to now" while it runs. */
+export const timesOf = (s: SessionRecord) =>
+  s.live === "running" ? t().analytics.toNow(clockTime(s.startedAt)) : timeRange(s.startedAt, s.endedAt);
 
 export function computeStats(
   range: Range,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactDuration, computeStats, focusTime, nextRange, percentChange, previousRange, rangeFor, splitDay, switchRange, taskOf, withOverlaps } from "./analytics";
+import { compactDuration, computeStats, focusTime, nextRange, percentChange, previousRange, rangeFor, splitDay, switchRange, taskOf, timesOf, withOverlaps } from "./analytics";
 import type { Category, SessionRecord } from "./store";
 
 const MIN = 60_000;
@@ -168,6 +168,15 @@ describe("withOverlaps", () => {
       ["none", undefined, 0],
       ["c", "a", 1],
     ]);
+  });
+});
+
+describe("timesOf", () => {
+  it("says now only for what is still running", () => {
+    const s = session("focus", new Date(2026, 9, 17, 13, 41).getTime(), 30);
+    expect(timesOf(s)).toBe("1:41 to 2:11\u00a0PM");
+    expect(timesOf({ ...s, live: "ended" })).toBe("1:41 to 2:11\u00a0PM");
+    expect(timesOf({ ...s, live: "running" })).toBe("1:41\u00a0PM to now");
   });
 });
 

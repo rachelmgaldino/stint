@@ -52,6 +52,11 @@ export function BoardTip({ name, detail }: { name: string; detail: string }) {
   );
 }
 
+/** Marks what is still running, in the colour of the line for now. */
+export function LiveDot() {
+  return <span className="live-dot" aria-hidden="true" />;
+}
+
 /** A category's dot. `dim`: something else is lit up. */
 export function Dot({ color, dim }: { color: string; dim?: boolean }) {
   return <span className={dim ? "dot cat dim" : "dot cat"} style={{ "--cat": color } as CSSProperties} aria-hidden="true" />;
