@@ -284,7 +284,6 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
   const rated = stats.ratings.focused + stats.ratings.neutral + stats.ratings.distracted;
   const pct = (n: number) => `${rated ? (n / rated) * 100 : 0}%`;
   const weekStart = range.kind === "month" ? null : weekDays(range.from);
-  const focusCats = stats.categories.filter((c) => c.key !== "break");
   const text = t().analytics;
   const ratingName = t().ratings;
   const toCount = events.filter((e) => countable(e, now));
@@ -413,11 +412,11 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
               color={soft((filter !== "all" && byId.get(filter)?.color) || "#a7aeec")}
             />
           )}
-          {focusCats.length > 0 && (
+          {stats.categories.length > 0 && (
             <div className="chips">
-              {focusCats.map((c) => (
+              {stats.categories.map((c) => (
                 <span key={c.key} className="chip static">
-                  <span className="dot" style={{ background: soft(c.color) }} />
+                  <span className="dot" style={{ background: c.color }} />
                   {c.name} {compactDuration(c.ms)}
                 </span>
               ))}
@@ -526,10 +525,10 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
                   <tr key={c.key}>
                     <td>
                       <span className="row-name">
-                        {c.key === "break" ? <CoffeeIcon /> : <span className="dot" style={{ background: soft(c.color) }} />}
+                        <span className="dot" style={{ background: c.color }} />
                         {c.name}
                       </span>
-                      <Bar ratio={c.ratio} color={c.key === "break" ? "var(--matcha)" : soft(c.color)} />
+                      <Bar ratio={c.ratio} color={c.color} />
                     </td>
                     <td>{Math.round(c.ratio * 100)}%</td>
                     <td>

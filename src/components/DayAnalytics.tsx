@@ -287,7 +287,6 @@ export function DayAnalytics({ day, sessions, week, stats, categories, now, dail
   const ordered = [...sessions].sort((a, b) => a.startedAt - b.startedAt);
   // A session with several tasks is one stretch.
   const longest = Math.max(0, ...joinParts(focus).map((s) => s.focusedMs));
-  const all = stats.totalFocus + stats.totalBreak;
 
   return (
     <>
@@ -370,7 +369,7 @@ export function DayAnalytics({ day, sessions, week, stats, categories, now, dail
                 {stats.categories.map((c) => (
                   <span
                     key={c.key}
-                    style={{ flex: c.ms / all, background: c.key === "break" ? "var(--matcha)" : soft(c.color) }}
+                    style={{ flex: c.ratio, background: c.color }}
                   />
                 ))}
               </div>
@@ -379,7 +378,7 @@ export function DayAnalytics({ day, sessions, week, stats, categories, now, dail
               {stats.categories.map((c) => (
                 <li key={c.key}>
                   <span className="row-name">
-                    {c.key === "break" ? <CoffeeIcon /> : <span className="dot" style={{ background: soft(c.color) }} />}
+                    <span className="dot" style={{ background: c.color }} />
                     {c.name}
                   </span>
                   <span className="muted">{Math.round(c.ratio * 100)}%</span>
