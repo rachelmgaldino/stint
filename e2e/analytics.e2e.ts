@@ -144,3 +144,37 @@ test("the beads stay the same size in a window bigger than the one Stint is draw
     expect.soft(await bead(), view).toBeCloseTo(drawn, 0);
   }
 });
+
+test("the running session shows its tasks before it is saved, with a dot on the one still going", async ({ page }) => {
+  // It is noon: the first task ended at 10:30.
+  const [start, switched] = [new Date(2026, 11, 27, 10).getTime(), new Date(2026, 11, 27, 10, 30).getTime()];
+  const live = {
+    timer: { status: "running", kind: "focus", startedAt: start, endsAt: start + 3 * HOUR, plannedMs: 3 * HOUR, pausedMs: 0 },
+    intention: "Go course",
+    categoryId: STUDY,
+    done: [{ intention: "Sketches", categoryId: DESIGN, endedAt: switched, focusedMs: switched - start }],
+  };
+  await page.evaluate((saved) => localStorage.setItem("stint-live", JSON.stringify(saved)), live);
+  await page.reload();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Analytics" }).click();
+
+  const total = page.locator(".sum-total strong").first();
+  const day = page.getByRole("region", { name: "Your day" });
+  await expect(total).toHaveText("2h");
+  await day.getByRole("button", { name: /^Sketches.*10:00 to 10:30/ }).click();
+  // Nothing to edit or export until it is saved.
+  await expect(day.getByRole("button", { name: /^Sketches/, pressed: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit session" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save this day as a CSV" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Copy the time per task" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  const board = page.getByRole("region", { name: "When you focused" });
+  // The 13 hours saved, and these 2.
+  await expect(total).toHaveText("15h");
+  const running = board.getByRole("button", { name: /^Go course, 10:30.AM to now$/ });
+  await expect(board.locator(".live-dot")).toHaveCount(1);
+  await expect(running.locator(".live-dot")).toBeVisible();
+  const [dot, line] = [(await running.locator(".live-dot").boundingBox())!, (await board.locator(".board-now").boundingBox())!];
+  expect(Math.abs(dot.x + dot.width / 2 - line.x - line.width / 2)).toBeLessThan(2);
+});

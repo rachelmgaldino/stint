@@ -34,7 +34,7 @@ import { WeekBoard } from "./WeekBoard";
 
 type Props = {
   range: Range;
-  /** Sessions in the range and in the period before it, for the change figures: for a day, the week before. */
+  /** Sessions in the range and in the period before it, for the change figures: for a day, the week before. What is in progress is among them. */
   sessions: SessionRecord[];
   previous: SessionRecord[];
   categories: Category[];
@@ -143,6 +143,7 @@ export function AnalyticsView({ range, sessions, previous, categories, now, even
   // Under a filter the total adds every session up, like the category's chip.
   const add = filter === "all" ? focusTime : sum;
   const focus = shown.filter((s) => s.kind === "focus");
+  const savedFocus = focus.filter((s) => !s.live);
   const focusBefore = previous.filter(matches(filter)).filter((s) => s.kind === "focus");
   const total = add(focus);
   const totalBefore = range.kind === "day" ? averageDay(focusBefore) ?? 0 : add(focusBefore);
@@ -165,7 +166,12 @@ export function AnalyticsView({ range, sessions, previous, categories, now, even
       twice={stats.twice}
       onPick={(task) => setPicked(pick.task === task ? {} : { task })}
     >
-      {range.kind === "day" ? <CopyButton title={text.copyTasks} text={() => tasksSummary(range.from, stats.categories.flatMap((c) => c.tasks), total)} /> : undefined}
+      {range.kind === "day" && savedFocus.length > 0 ? (
+        <CopyButton
+          title={text.copyTasks}
+          text={() => tasksSummary(range.from, computeStats(range, savedFocus, [], categories).categories.flatMap((c) => c.tasks), add(savedFocus))}
+        />
+      ) : undefined}
     </TimeWent>
   );
 

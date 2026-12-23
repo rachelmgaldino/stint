@@ -330,6 +330,7 @@ const en = {
     noFocusOnDay: "No focus on this day",
     pickedDay: (d: string, split: string, beside: string | null, sessions: string) =>
       `${d} focused: ${split}${beside ? `, ${beside} of it at the same time` : ""}. ${sessions}.`,
+    toNow: (time: string) => `${time} to now`,
     editSession: "Edit session",
     ranTogether: (d: string, kind: "day" | "week" | "month") =>
       `${d} ran at the same time as something else, so the ${kind} counts it once.`,
@@ -895,6 +896,7 @@ const ptBR: Strings = {
     stillToCome: "Ainda por vir",
     noFocusOnDay: "Nenhum foco neste dia",
     pickedDay: (d, split, beside, sessions) => `${d} em foco: ${split}${beside ? `, ${beside} ao mesmo tempo` : ""}. ${sessions}.`,
+    toNow: (time) => `${time} até agora`,
     editSession: "Editar sessão",
     ranTogether: (d, kind) =>
       `${d} aconteceram ao mesmo tempo que outra coisa, então ${{ day: "o dia", week: "a semana", month: "o mês" }[kind]} conta uma vez só.`,

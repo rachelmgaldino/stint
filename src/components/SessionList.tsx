@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { categoryLook, groupBy, shortDuration, taskOf } from "../analytics";
-import { longDay, startOfDay, timeRange } from "../dates";
+import { categoryLook, groupBy, shortDuration, taskOf, timesOf } from "../analytics";
+import { longDay, startOfDay } from "../dates";
 import { t } from "../i18n";
 import type { Category, SessionRecord } from "../store";
-import { Dot } from "./Beads";
+import { Dot, LiveDot } from "./Beads";
 import { CoffeeIcon, PlusIcon } from "./icons";
 import { Pip, RatingFace } from "./Pip";
 
@@ -36,7 +36,7 @@ type EntryProps = {
   children?: ReactNode;
 };
 
-/** A session or break: its name, times, category, how it felt and note, and "Edit session" while it is picked. */
+/** A session or break: its name, times, category, how it felt and note, and "Edit session" while it is picked, once it is saved. */
 export function Entry({ session: s, byId, picked, dim, onPick, onOpen, children }: EntryProps) {
   const isBreak = s.kind === "break";
   const c = categoryLook(s.categoryId, byId);
@@ -53,7 +53,8 @@ export function Entry({ session: s, byId, picked, dim, onPick, onOpen, children 
         </span>
         <span className="entry-when">
           {children}
-          {timeRange(s.startedAt, s.endedAt)}
+          {s.live === "running" && <LiveDot />}
+          {timesOf(s)}
           {extra.length > 0 && (
             <>
               {" ·"}
@@ -66,7 +67,7 @@ export function Entry({ session: s, byId, picked, dim, onPick, onOpen, children 
         </span>
         {s.reflection && <span className="entry-note">{s.reflection}</span>}
       </button>
-      {picked && (
+      {picked && !s.live && (
         <button className="chip-button" onClick={() => onOpen(s)}>
           {t().analytics.editSession}
         </button>
