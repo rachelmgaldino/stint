@@ -22,7 +22,7 @@ I plan my day in focus sessions: say what I'm about to do, run a timer, note how
 - A floating timer, as a round bubble or a pill at the top of the screen, while Stint is minimized or in the tray, hidden from screenshots and screen sharing unless you turn that off
 - A short reflection afterwards (what got done, how it felt), which can be switched off
 - Add or edit past sessions and breaks by hand, and move the start of a running session if you started the timer late
-- Analytics by day, week and month: a timeline of the day with notes and breaks, focus by category and task, and change from the previous period
+- Analytics by day, week and month: a timeline of the day with notes and breaks, focus by category and task, and change from the previous period, or for a day from an average day of the week before
 - Export a day as a CSV, or copy a short summary
 - Two-way link with Google Calendar: sessions from the categories you choose are written to a calendar you pick, and your calendar's events show beside your sessions, where a past one can count as focus
 - Updates itself: Settings checks GitHub for a newer version and Update now installs it and restarts, with a quiet check when it opens and every six hours
@@ -32,7 +32,7 @@ I plan my day in focus sessions: say what I'm about to do, run a timer, note how
 
 ![The timer in all four looks: Lavender in its dark plum theme, Mochi with a cat in the dial on sage-green paper, Notebook with a sticky note on a ruled page and a doodled dial, and Riso with a mushroom on a pink and blue print.](screenshots/looks.png)
 
-![The Analytics Day view: tiles for time focused, how the sessions felt and the day's rhythm; a vertical timeline of sessions, calendar events with a Count as focus button, tasks switched with Next task, and the breaks and free gaps between them; and a side column with this week's totals and where the time went by category and task.](screenshots/analytics-day.png)
+![The Analytics Day view: the time focused beside an average day's, a filter chip for each category and the day's breaks; the week with a string of beads for each day, one bead an hour; the day itself as a string down the page, with sessions, calendar events with a Count as focus button, breaks, the free time between them and a line for now, and two things at once side by side; and a side column with where the time went by category and task, and the day's rhythm.](screenshots/analytics-day.png)
 
 ## How it works
 
@@ -42,7 +42,7 @@ I plan my day in focus sessions: say what I'm about to do, run a timer, note how
 
 **A floating timer that stays out of the way.** While Stint is minimized or in the tray, a second frameless, see-through window (`src-tauri/src/float.rs`) shows the running session as a bubble, or as a pill at the top of the screen. The bubble's window keeps one size and never moves on its own, so the bubble stays put when its buttons open. At rest it lets clicks through to the apps underneath, and Rust checks the pointer every 50ms to open it once the pointer reaches the bubble. The pill snaps to the middle of the screen or docks to a side with a fixed 9px gap.
 
-**One session, several tasks.** Next task closes the task you're on and starts another while the timer keeps going. Each task is saved as its own record, linked to the others by the session's start (`partOf`, handled in `src/tasks.ts`), so the day shows the exact time per task while session counts, ratings and the Google Calendar event still treat them as one session. Split does the same afterwards, for a saved session where the switch wasn't marked.
+**One session, several tasks.** Next task closes the task you're on and starts another while the timer keeps going. Each task is saved as its own record, linked to the others by the session's start (`partOf`, handled in `src/tasks.ts`), so the day shows the exact time per task while the daily goal and the copied summary still count them as one session. Split does the same afterwards, for a saved session where the switch wasn't marked.
 
 **Google sign-in without a server.** Calendar access uses OAuth for installed apps: Stint opens a one-time loopback port on `127.0.0.1`, sends you to Google with a PKCE challenge, and catches the redirect itself (`src-tauri/src/google.rs`). The refresh token goes into Windows Credential Manager, never into the app's database or the interface. The UI asks Rust to make Calendar requests on its behalf and never sees a token, and those requests can only reach Calendar endpoints. Each person supplies their own Google OAuth client, so there's no shared secret in the repository and no third party in the middle.
 
@@ -57,7 +57,7 @@ I plan my day in focus sessions: say what I'm about to do, run a timer, note how
 - **Desktop shell:** Tauri 2 and Rust (tray, notifications, single instance, floating window, save dialog, signed self-updates, OAuth with `reqwest`, `keyring`, `sha2`)
 - **Interface:** React 19 and TypeScript, built with Vite; plain CSS with custom properties for the four looks and their themes
 - **Data:** SQLite through `tauri-plugin-sql`
-- **Tests:** Vitest for timer, dial, date, analytics, calendar, alarm, break, task, report and update logic; Playwright end-to-end tests that run the interface in Chromium with the desktop shell faked; Rust unit tests for PKCE and the OAuth redirect parser
+- **Tests:** Vitest for timer, dial, date, analytics, calendar, alarm, break, task, report and update logic; Playwright end-to-end tests that run the interface in Chromium, with the desktop shell faked where a test needs it; Rust unit tests for PKCE and the OAuth redirect parser
 - **CI:** GitHub Actions tests and builds the Windows installer on every push to main and every pull request, attaches a test installer to pull requests from this repo, publishes a versioned GitHub Release (with a version bump) of everything merged since the last one each time a pull request is merged, and deploys the web demo to GitHub Pages
 
 ## Running it locally
