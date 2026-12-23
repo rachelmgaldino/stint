@@ -59,6 +59,23 @@ test("a picked task lights its beads, and a filter keeps the days and the chips"
   await expect(chips).toHaveText(["All", /^Design/]);
 });
 
+test("two tasks at the same time share the line, and each half of it picks one", async ({ page }) => {
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  // Back to the week of 2 December.
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Previous period" }).click();
+  const board = page.locator(".board");
+  const first = (await board.getByRole("button", { name: /^Sketches/ }).boundingBox())!;
+  const second = (await board.getByRole("button", { name: /^Icons/ }).boundingBox())!;
+  expect([second.y, second.height]).toEqual([first.y, first.height]);
+
+  const between = (second.x + first.x + first.width) / 2;
+  const pressed = board.getByRole("button", { pressed: true });
+  await page.mouse.click(between, first.y + first.height * 0.25);
+  await expect(pressed).toHaveAccessibleName(/^Sketches/);
+  await page.mouse.click(between, first.y + first.height * 0.75);
+  await expect(pressed).toHaveAccessibleName(/^Icons/);
+});
+
 test("a session picked in the day opens in its dialog", async ({ page }) => {
   await page.getByRole("button", { name: "Week", exact: true }).click();
   await page.getByTitle("Open Tuesday 22").click();

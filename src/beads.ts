@@ -10,8 +10,14 @@ type Span = { start: number; end: number };
 /** A calendar event, or the part of it that falls on one day. */
 export type TimedEvent = Span & { event: CalendarEvent };
 
-/** Something hanging on one of a day's strings, 0 being the first. */
-export type OnString = Span & { lane: number } & ({ session: SessionRecord; beads: number[] } | { event: CalendarEvent });
+/** Minutes in which something is one of `of` things at the same time, the `nth` from the top, 0 being the first. */
+type Band = Span & { nth: number; of: number };
+
+/** What a session draws on a string for some minutes: the fill if it is the first of the ones `on`, or else a stripe over it. */
+export type Paint = Span & { on: SessionRecord[]; string: Span & { beads: number[] } };
+
+/** Something on a day's line, with the bands to click it by. An event is `beside` the focus or break it shares time with, and has its `name` where there is room. */
+export type OnString = Span & { bands: Band[] } & ({ session: SessionRecord; paint: Paint[] } | { event: CalendarEvent; beside: boolean; name?: Span });
 
 /**
  * Minutes as beads: whole ones of `full` minutes, then a smaller one with what
@@ -26,42 +32,76 @@ export function beadsOf(min: number, full: number): number[] {
 /** Whether two things run at the same time. Times are saved to the minute in places, so less than one doesn't count. */
 const overlap = (a: Span, b: Span) => Math.min(a.end, b.end) - Math.max(a.start, b.start) >= MIN;
 
-/** A day's focus, breaks and calendar events on strings: each takes the first one that is free. */
+/** By start, the longer one first when two start together. */
+const byStart = (a: Span, b: Span) => a.start - b.start || b.end - a.end;
+
+/** `x` cut wherever something it shares time with starts or ends, and what is on in each piece, in the order of `all`. */
+function piecesOf<T extends Span>(x: T, all: T[]): (Span & { on: T[] })[] {
+  const beside = all.filter((o) => o === x || overlap(o, x));
+  const inside = beside.flatMap((o) => [o.start, o.end]).filter((ms) => ms > x.start && ms < x.end);
+  const cuts = [x.start, ...[...new Set(inside)].sort((a, b) => a - b), x.end];
+  return cuts.slice(1).map((end, i) => ({ start: cuts[i], end, on: beside.filter((o) => o.start <= cuts[i] && o.end >= end) }));
+}
+
+/** A day's focus, then its breaks and calendar events, all on one line. Focus at the same time shares a string, and a break hangs on it only for the minutes beside it. */
 export function stringsOf(sessions: SessionRecord[], events: TimedEvent[]): OnString[] {
-  const strings: Span[][] = [];
-  const hang = (x: Span) => {
-    let lane = strings.findIndex((s) => !s.some((o) => overlap(o, x)));
-    if (lane === -1) lane = strings.push([]) - 1;
-    strings[lane].push(x);
-    return lane;
+  const timed = (kind: SessionRecord["kind"]) =>
+    sessions
+      .filter((s) => s.kind === kind)
+      .map((session) => ({ start: session.startedAt, end: session.endedAt, session }))
+      .sort(byStart);
+  const focus = timed("focus");
+  const breaks = timed("break");
+  const sortedEvents = [...events].sort(byStart);
+  const all = [...focus, ...breaks, ...sortedEvents];
+
+  const strings: (Span & { tasks: SessionRecord[] })[] = [];
+  for (const x of focus) {
+    const string = strings.find((o) => overlap(o, x));
+    if (string) {
+      string.end = Math.max(string.end, x.end);
+      string.tasks.push(x.session);
+    } else strings.push({ start: x.start, end: x.end, tasks: [x.session] });
+  }
+  const hung = strings.map((x) => ({ ...x, beads: beadsOf(focusTime(x.tasks) / MIN, 30) }));
+
+  const bands = (x: (typeof all)[number]) => piecesOf(x, all).map(({ start, end, on }) => ({ start, end, nth: on.indexOf(x), of: on.length }));
+
+  /** What a session draws: the minutes without any of `before`, then its stripes over them. */
+  const paint = (x: (typeof focus)[number], before: typeof focus): Paint[] => {
+    // Seconds left of a break beside focus are no line of their own. A break of seconds is.
+    const least = x.session.kind === "break" ? Math.min(MIN, x.end - x.start) : 0;
+    return [
+      ...piecesOf(x, [...before, x]).filter((p) => p.on.length === 1 && p.end - p.start >= least),
+      ...piecesOf(x, [...focus, ...breaks]).filter((p) => before.includes(p.on[0])),
+    ].map(({ start, end, on }) => ({
+      start,
+      end,
+      on: on.map((o) => o.session),
+      string: hung.find((o) => o.tasks.includes(on[0].session)) ?? { start, end, beads: [(end - start) / MIN] },
+    }));
   };
 
-  // Tasks of one category that follow each other hang together, so they stay on the same string.
-  const stretches: (Span & { tasks: SessionRecord[] })[] = [];
-  for (const s of sessions.filter((x) => x.kind === "focus").sort((a, b) => a.startedAt - b.startedAt)) {
-    const before = stretches.find((x) => x.tasks[0].categoryId === s.categoryId && Math.abs(s.startedAt - x.end) < MIN);
-    if (before) {
-      before.end = s.endedAt;
-      before.tasks.push(s);
-    } else stretches.push({ start: s.startedAt, end: s.endedAt, tasks: [s] });
-  }
-  const hung = (session: SessionRecord, lane: number) => ({
-    start: session.startedAt,
-    end: session.endedAt,
-    lane,
-    session,
-    beads: beadsOf(session.focusedMs / MIN, 30),
-  });
-
   return [
-    ...stretches.flatMap((x) => {
-      const lane = hang(x);
-      return x.tasks.map((s) => hung(s, lane));
+    ...focus.map((x, i) => ({ ...x, bands: bands(x), paint: paint(x, focus.slice(0, i)) })),
+    ...breaks.map((x) => ({ ...x, bands: bands(x), paint: paint(x, focus) })),
+    ...sortedEvents.map((x, i) => {
+      // A later event lies on top, so it covers the name and an earlier one doesn't.
+      const free = piecesOf(x, [...focus, ...breaks, ...sortedEvents.slice(i)]).filter((p) => p.on.length === 1);
+      const [longest] = free.sort((a, b) => b.end - b.start - (a.end - a.start));
+      return {
+        ...x,
+        bands: bands(x),
+        beside: [...focus, ...breaks].some((o) => overlap(o, x)),
+        name: longest && longest.end - longest.start >= 45 * MIN ? longest : undefined,
+      };
     }),
-    ...sessions.filter((s) => s.kind === "break").map((s) => hung(s, hang({ start: s.startedAt, end: s.endedAt }))),
-    ...events.map((x) => ({ ...x, lane: hang(x) })),
   ];
 }
+
+/** Which tone of its category's colour a session has among the ones `on` at the same time, 0 being the colour itself. Lit and faded ones count apart, as that already tells them from each other. */
+export const toneOf = (s: SessionRecord, on: SessionRecord[], lit: (s: SessionRecord) => boolean) =>
+  on.slice(0, on.indexOf(s)).filter((o) => o.categoryId === s.categoryId && lit(o) === lit(s)).length;
 
 /** The board's first and last hour: 8 and 20, or further out. What runs past midnight stays on the day it started, so the last can be over 24. */
 export function boardHours(spans: Span[]): { from: number; to: number } {
