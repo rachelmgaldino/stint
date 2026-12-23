@@ -32,7 +32,7 @@ I plan my day in focus sessions: say what I'm about to do, run a timer, note how
 
 ![The timer in all four looks: Lavender in its dark plum theme, Mochi with a cat in the dial on sage-green paper, Notebook with a sticky note on a ruled page and a doodled dial, and Riso with a mushroom on a pink and blue print.](screenshots/looks.png)
 
-![The Analytics Day view: the time focused beside an average day's, a filter chip for each category and the day's breaks; the week with a string of beads for each day, one bead an hour; the day itself as a string down the page, with sessions, calendar events with a Count as focus button, breaks, the free time between them and a line for now, and two things at once side by side; and a side column with where the time went by category and task, and the day's rhythm.](screenshots/analytics-day.png)
+![The Analytics Day view: the time focused beside an average day's, a filter chip for each category and the day's breaks; the day as a string of beads down the page, with sessions, calendar events with a Count as focus button, breaks, the free time between them and a line for now, and two things at once side by side; and a side column with where the time went by category and task, and the day's rhythm.](screenshots/analytics-day.png)
 
 ## How it works
 

@@ -599,15 +599,6 @@
     overflow: visible;
   }
 
-  [data-narrower] .week-strip {
-    gap: 0 8px;
-    padding: 8px 11px;
-  }
-
-  .week-strip .day-name {
-    font-size: 12px;
-  }
-
   /* The cards have their times, so the strings go to the edge. */
   .story-row {
     grid-template-columns: minmax(0, 1fr);

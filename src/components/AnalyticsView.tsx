@@ -37,7 +37,6 @@ type Props = {
   /** Sessions in the range and in the period before it, for the change figures: for a day, the week before. */
   sessions: SessionRecord[];
   previous: SessionRecord[];
-  week: SessionRecord[];
   categories: Category[];
   now: number;
   /** Google Calendar events of the week that is open, or of the open day's week, without the ones already made into sessions. */
@@ -107,7 +106,7 @@ function Change({ value }: { value: number | null }) {
   );
 }
 
-export function AnalyticsView({ range, sessions, previous, week, categories, now, events, onRange, onOpen, onEvent, onCountEvent, onCountEvents, onAdd }: Props) {
+export function AnalyticsView({ range, sessions, previous, categories, now, events, onRange, onOpen, onEvent, onCountEvent, onCountEvents, onAdd }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [picked, setPicked] = useState<Picked>({});
   const text = t().analytics;
@@ -249,8 +248,6 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
         <DayAnalytics
           day={range.from}
           now={now}
-          week={week}
-          weekShown={week.filter(matches(filter))}
           sessions={shown}
           listed={listed}
           total={sessions.length}
@@ -260,7 +257,6 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
           filter={filter}
           picked={pick}
           onPick={setPicked}
-          onDay={(d) => go(rangeFor("day", d))}
           onOpen={onOpen}
           onEvent={onEvent}
           onCountEvent={onCountEvent}

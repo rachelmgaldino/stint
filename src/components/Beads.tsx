@@ -22,7 +22,7 @@ export function Beads({ beads, full, color, dim }: { beads: number[]; full: numb
 }
 
 /** A day's focus on one line `slots` whole beads wide: a string per category, and a dot for each free bead. `ring` frames what is lit. */
-export function DayLine({ strings, full, slots, byId, ring }: { strings: DayString[]; full: number; slots: number; byId: Map<number, Category>; ring?: boolean }) {
+export function DayLine({ strings, full, slots, byId, ring }: { strings: DayString[]; full: number; slots: number; byId: Map<number, Category>; ring: boolean }) {
   const end = Math.max(0, ...strings.map((x) => x.start + x.min));
   /** How far along the line some minutes are, in %. */
   const along = (min: number) => `${(min / full / slots) * 100}%`;

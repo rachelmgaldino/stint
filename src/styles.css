@@ -2438,7 +2438,7 @@ button.ribbon-seg:hover {
   gap: 0 26px;
 }
 
-/* A day of the month, or of the week over the open day. --slot is the width of a whole bead here.
+/* A day of the month. --slot is the width of a whole bead here.
    A line is at most --longest: a day's share of --drawn, just over the width of all of them in a 1440px window. */
 .day-cell {
   --longest: calc((var(--drawn) + 26px) / var(--columns) - 26px);
@@ -2598,11 +2598,6 @@ button.ribbon-seg:hover {
 
   .day-line {
     margin-top: 5px;
-  }
-
-  .week-strip {
-    gap: 0 14px;
-    padding: 8px 14px;
   }
 }
 
@@ -3042,28 +3037,6 @@ select.select-pill {
   border-radius: 14px;
   font-size: 13px;
   font-weight: 700;
-}
-
-/* The open day's week, to move between its days. */
-.week-strip {
-  --bead-min: 4px;
-  --drawn: 1354px;
-  flex: none;
-  display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  align-items: start;
-  gap: 0 26px;
-  padding: 9px 24px;
-  border-radius: 26px;
-  font-variant-numeric: tabular-nums;
-}
-
-.week-strip [aria-pressed="true"] {
-  background: var(--soft);
-}
-
-.week-strip [aria-pressed="true"] .day-name {
-  color: var(--text);
 }
 
 .day-card {
