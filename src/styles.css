@@ -47,7 +47,6 @@
   --bar-deep: #2a2340;
   --bar-deep-text: #f8f6fc;
   --shade: 42 35 64;
-  --rose: #e58fa9;
   /* Analytics: the frame around what is picked, and the thin outline that keeps pale beads visible on a light card. */
   --pick: var(--text);
   --now-line: var(--apricot-lip);
@@ -3032,17 +3031,12 @@ button.ribbon-seg:hover {
   font-weight: 800;
 }
 
-.select-pill select,
 select.select-pill {
   height: 40px;
   padding: 0 12px;
   border-radius: 14px;
   font-size: 13px;
   font-weight: 700;
-}
-
-.select-pill select {
-  width: 100%;
 }
 
 /* The open day's week, to move between its days. */
@@ -3536,14 +3530,6 @@ select.select-pill {
   width: 16px;
   height: 16px;
   color: var(--matcha-lip);
-}
-
-.bars {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
 }
 
 /* Settings */

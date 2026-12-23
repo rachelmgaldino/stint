@@ -132,8 +132,8 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
     onRange(r);
   };
 
-  const all = computeStats(range, sessions, previous, categories, now);
-  const stats = filter === "all" ? all : computeStats(range, shown, previous.filter(matches(filter)), categories, now);
+  const all = computeStats(range, sessions, previous, categories);
+  const stats = filter === "all" ? all : computeStats(range, shown, previous.filter(matches(filter)), categories);
   // A filtered category keeps its row with no time in the period, so the filter can be seen and turned off.
   const rows =
     filter === "all" || all.categories.some((c) => c.key === filter)
