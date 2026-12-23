@@ -2152,9 +2152,10 @@ button.ribbon-seg:hover {
   container-type: inline-size;
 }
 
-/* Everything here is sized by --slot, the width of half an hour, so it shrinks with the window and with a longer day. */
+/* Everything here is sized by --slot, half an hour's width, so it shrinks with the window and with a longer day.
+   It stops growing just over the board's width in a 1440px window: past that the hours spread out and the beads stay as they are. */
 .strings {
-  --slot: calc(100cqw / var(--slots));
+  --slot: calc(min(100cqw, 1190px) / var(--slots));
   position: relative;
   height: calc(var(--slot) * (1.064 * var(--lanes) - 0.06) + var(--room));
 }
@@ -2430,15 +2431,18 @@ button.ribbon-seg:hover {
 }
 
 .month-days {
+  --drawn: 1190px;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   align-items: start;
   gap: 0 26px;
 }
 
-/* A day of the month, or of the week over the open day. --slot is the width of a whole bead here. */
+/* A day of the month, or of the week over the open day. --slot is the width of a whole bead here.
+   A line is at most --longest: a day's share of --drawn, just over the width of all of them in a 1440px window. */
 .day-cell {
-  --slot: calc(100cqw / var(--slots));
+  --longest: calc((var(--drawn) + 26px) / var(--columns) - 26px);
+  --slot: calc(min(100cqw, var(--longest)) / var(--slots));
   --size: max(var(--bead-min), var(--slot) * 0.86);
   position: relative;
   z-index: 1;
@@ -2511,6 +2515,7 @@ button.ribbon-seg:hover {
 .day-line {
   position: relative;
   display: block;
+  max-width: var(--longest);
   height: var(--size);
   margin-top: 8px;
 }
@@ -3042,6 +3047,7 @@ select.select-pill {
 /* The open day's week, to move between its days. */
 .week-strip {
   --bead-min: 4px;
+  --drawn: 1354px;
   flex: none;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));

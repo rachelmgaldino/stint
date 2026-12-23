@@ -113,3 +113,15 @@ test("the month keeps its scale under a filter", async ({ page }) => {
   await expect(board.getByRole("button", { name: "Monday 21 December, 1h" })).toBeVisible();
   await expect(board).toHaveCSS("--slots", "12");
 });
+
+test("the beads stay the same size in a window bigger than the one Stint is drawn for", async ({ page }) => {
+  // The first on the screen, a whole one in every view.
+  const bead = async () => (await page.locator(".bead").first().boundingBox())!.width;
+  for (const view of ["Week", "Month", "Day"]) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("button", { name: view, exact: true }).click();
+    const drawn = await bead();
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    expect.soft(await bead(), view).toBeCloseTo(drawn, 0);
+  }
+});
