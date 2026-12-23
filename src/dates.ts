@@ -66,6 +66,11 @@ export function dayLabel(ms: number): string {
   return `${wd} ${new Date(ms).getDate()} ${mon}`;
 }
 
+/** "Saturday 17 October", or "Sábado, 17 de outubro" in Portuguese. */
+export function longDay(ms: number): string {
+  return capitalize(formatDate(ms, { weekday: "long", day: "numeric", month: "long" }));
+}
+
 /** Milliseconds since that day's local midnight. */
 export function msIntoDay(ms: number): number {
   return ms - startOfDay(ms);

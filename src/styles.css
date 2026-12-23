@@ -47,7 +47,12 @@
   --bar-deep: #2a2340;
   --bar-deep-text: #f8f6fc;
   --shade: 42 35 64;
-  --rose: #e58fa9;
+  /* Analytics: the frame around what is picked, and the thin outline that keeps pale beads visible on a light card. */
+  --pick: var(--text);
+  --now-line: var(--apricot-lip);
+  --bead-line: 1px;
+  --best-bg: var(--lemon);
+  --best-text: var(--on-pastel);
   --heading: "Bricolage Grotesque Variable", "Segoe UI", system-ui, sans-serif;
   --body: "Figtree Variable", "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
@@ -81,6 +86,11 @@
     --bar-ring: 1px;
     --bar-edge: #3a3456;
     --bar-shadow: rgb(8 6 18 / 0.5);
+    --pick: var(--lemon);
+    --now-line: var(--apricot);
+    --bead-line: 0px;
+    --best-bg: none;
+    --best-text: var(--lemon);
     color-scheme: dark;
   }
 }
@@ -113,6 +123,11 @@
   --bar-ring: 1px;
   --bar-edge: #3a3456;
   --bar-shadow: rgb(8 6 18 / 0.5);
+  --pick: var(--lemon);
+  --now-line: var(--apricot);
+  --bead-line: 0px;
+  --best-bg: none;
+  --best-text: var(--lemon);
   color-scheme: dark;
 }
 
@@ -383,20 +398,19 @@ input[type="time"] {
 }
 
 .day-export {
-  margin-left: auto;
   display: flex;
   gap: 6px;
 }
 
 .export-button {
-  height: 40px;
-  padding: 0 14px 0 11px;
+  height: 36px;
+  padding: 0 14px 0 12px;
   border-radius: 14px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 700;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 800;
   background: var(--sunken);
   white-space: nowrap;
 }
@@ -404,13 +418,6 @@ input[type="time"] {
 .export-button:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-.export-button.small {
-  height: 32px;
-  padding: 0 11px 0 9px;
-  border-radius: 12px;
-  font-size: 13px;
 }
 
 .dashed-button {
@@ -733,20 +740,6 @@ main {
 .chip[aria-pressed="true"] {
   background: var(--ink);
   color: var(--on-ink);
-}
-
-.chip.static {
-  height: 32px;
-  padding: 0 12px 0 8px;
-  border-radius: 999px;
-  background: var(--soft);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.chip.static .dot {
-  width: 12px;
-  height: 12px;
 }
 
 .dial-card {
@@ -1949,212 +1942,896 @@ button.ribbon-seg:hover {
   font-weight: 700;
 }
 
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-}
-
-.tile {
-  padding: 18px 20px;
-  border-radius: 28px;
-  background: var(--surface);
+/* The period in one line: its total, the categories to filter by, and its breaks. */
+.period-sum {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
-}
-
-.tile.apricot,
-.tile.matcha {
-  color: var(--on-pastel);
-}
-
-.tile.apricot {
-  background: var(--apricot);
-  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-}
-
-.tile.matcha {
-  background: var(--matcha);
-  gap: 0;
-}
-
-.tile-value {
-  font-family: var(--heading);
-  font-weight: 800;
-  font-size: 34px;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-}
-
-.tile-sub {
-  font-size: 13px;
+  gap: 10px 28px;
+  padding: 0 4px 2px;
   font-weight: 700;
-}
-
-.tile .change {
-  font-weight: 800;
-}
-
-.felt-bar {
-  display: flex;
-  height: 14px;
-  border-radius: 7px;
-  overflow: hidden;
-  background: var(--sunken);
-}
-
-.felt-bar .r3 {
-  background: var(--matcha-lip);
-}
-
-.felt-bar .r2 {
-  background: var(--lemon);
-}
-
-.felt-bar .r1 {
-  background: var(--rose);
-}
-
-.analytics-row {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-}
-
-.when-card {
-  flex: 999 1 560px;
-  min-width: 0;
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.when-chart {
-  display: flex;
-  gap: 10px;
-}
-
-.when-hours {
-  position: relative;
-  width: 20px;
-  margin: 30px 0 26px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.when-hours span {
-  position: absolute;
-  transform: translateY(-50%);
+.period-sum p {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-size: 16px;
 }
 
-.when-days {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
+.period-sum strong,
+.period-sum p .change {
+  font-weight: 800;
 }
 
-.when-day {
+.period-sum p .muted {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.period-sum p .change {
+  color: var(--text);
+}
+
+.sum-total strong {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+.period-sum .sum-breaks {
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+}
+
+.sum-breaks svg {
+  width: 18px;
+  height: 18px;
+  color: var(--break-eyebrow);
+}
+
+.period-sum .chip {
+  padding: 0 16px 0 14px;
+  gap: 9px;
+  font-size: 15px;
+}
+
+.period-sum .chip[aria-pressed="false"] {
+  background: var(--surface);
+}
+
+.period-sum .chip .dot {
+  width: 14px;
+  height: 14px;
+}
+
+.chip .change {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.chip[aria-pressed="true"] .change {
+  color: inherit;
+}
+
+/* The selected chip is the other way around, so a pale dot needs its own ring. */
+.period-sum .chip[aria-pressed="true"] .dot {
+  box-shadow: 0 0 0 1px var(--muted);
+}
+
+/* Anything filled with a category's color. `dim` steps back while something else is lit up. */
+.cat {
+  --fill: var(--cat);
+  --rim: color-mix(in oklab, var(--fill) 55%, var(--text));
+  background: var(--fill);
+  box-shadow: inset 0 0 0 var(--bead-line) var(--rim);
+}
+
+.cat.dim {
+  --fill: color-mix(in srgb, var(--cat) var(--left, 20%), var(--surface));
+  --rim: color-mix(in oklab, var(--fill) 88%, var(--text));
+}
+
+/* A small line beside a card's title. */
+.when-card h2,
+.day-card h2,
+.list-card h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+
+.when-card h2 .muted,
+.day-card h2 .muted,
+.list-card h2 .muted {
+  font-family: var(--body);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.when-card {
+  flex: none;
+  padding: 18px 24px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
 }
 
-.when-head {
-  height: 24px;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 800;
+/* The week's board: a row per day. */
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-row {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr);
+  align-items: start;
+}
+
+.board-head {
+  padding-bottom: 4px;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--muted);
-  white-space: nowrap;
 }
 
-.when-head.today {
-  color: var(--text);
-  background: var(--soft);
-}
-
-.when-head.selected {
-  background: var(--ink);
-  color: var(--on-ink);
-}
-
-.when-col {
+.board-hours {
   position: relative;
-  height: 300px;
-  border-radius: 16px;
+  height: 18px;
+  font-weight: 700;
+}
+
+.board-hours span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.day-open {
+  justify-self: start;
+  margin: 13px 0 0 -10px;
+  padding: 3px 10px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 19px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.day-open:hover {
   background: var(--soft);
 }
 
-/* A done session: tinted with its category and outlined solid, where a planned event is dashed. */
-.when-block {
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  border: 1.5px solid var(--cat);
-  background: color-mix(in srgb, var(--cat) 30%, var(--soft));
-  border-radius: 8px;
-}
-
-.when-block:hover {
-  background: color-mix(in srgb, var(--cat) 45%, var(--soft));
-}
-
-/* Sessions and calendar events share a column; overlapping ones sit side by side. */
-.when-block,
-.when-event {
-  left: calc(4px + (100% - 8px) * var(--lane, 0) / var(--lanes, 1));
-  right: auto;
-  width: calc((100% - 8px) / var(--lanes, 1) - (var(--lanes, 1) - 1) * 2px);
-}
-
-/* Calendar events: a dashed edge and a wash of the calendar's colour, so they read as plans, not focus. */
-.when-event {
-  position: absolute;
-  z-index: 1;
-  border-radius: 10px;
-  border: 2px dashed var(--event, var(--peri-lip));
-  background: color-mix(in srgb, var(--event, var(--peri)) 22%, var(--surface));
+.day-open.today {
   color: var(--text);
-  padding: 0 6px;
-  overflow: hidden;
-  container-type: size;
-  text-align: left;
 }
 
-.when-event:hover {
-  background: color-mix(in srgb, var(--event, var(--peri)) 40%, var(--surface));
+.day-open strong,
+.foot-average strong {
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
-.when-event span {
-  display: block;
-  margin-top: 2px;
+.day-open strong:not(.muted) {
+  color: var(--text);
+}
+
+.day-open strong.best {
+  margin-left: -10px;
+  padding: 0 10px;
+  border-radius: 99px;
+  background: var(--best-bg);
+  color: var(--best-text);
+}
+
+.today-tag {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--apricot);
+  color: var(--on-pastel);
   font-size: 11px;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 15px;
+}
+
+.board-day {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* Everything here is sized by --slot, half an hour's width, so it shrinks with the window and with a longer day.
+   It stops growing just over the board's width in a 1440px window: past that the hours spread out and the beads stay as they are. */
+.strings {
+  --slot: calc(min(100cqw, 1190px) / var(--slots));
+  position: relative;
+  height: calc(var(--slot) * 1.004 + 24px);
+}
+
+.hour-line,
+.empty-slot,
+.board-now {
+  position: absolute;
+  pointer-events: none;
+}
+
+.hour-line {
+  top: 20px;
+  width: 1px;
+  height: calc(var(--slot) * 0.98);
+  background: var(--track);
+}
+
+.empty-slot {
+  top: calc(20px + var(--slot) * 0.49);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--seed);
+  transform: translate(-50%, -50%);
+}
+
+.board-now {
+  top: 12px;
+  width: 3px;
+  height: calc(var(--slot) * 0.98 + 16px);
+  border-radius: 2px;
+  background: var(--now-line);
+  transform: translateX(-1px);
+}
+
+/* One task, break or calendar event on the line. It has no z-index, so what is in it stacks among everything on the board:
+   events' outlines, fills, stripes, the frame around what is picked, labels. Only its bands can be clicked. */
+.run {
+  position: absolute;
+  top: 20px;
+  height: calc(var(--slot) * 0.98);
+  pointer-events: none;
+}
+
+.run-band {
+  position: absolute;
+  pointer-events: auto;
+}
+
+.run.small .run-band {
+  z-index: 1;
+}
+
+/* Short ones are easier to hit than to see. */
+.run-band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.run-band:first-child::before {
+  left: -7px;
+}
+
+.run-band:last-child::before {
+  right: -7px;
+}
+
+/* A whole string, cut to the minutes a session fills or stripes. */
+.paint {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+}
+
+/* Everything on at the same time has a stripe in turn, the fill last. */
+.stripes {
+  --stripe: 5px;
+  z-index: 2;
+  mask: repeating-linear-gradient(
+    135deg,
+    transparent 0 calc((var(--nth) - 1) * var(--stripe)),
+    #000 0 calc(var(--nth) * var(--stripe)),
+    transparent 0 calc(var(--of) * var(--stripe))
+  );
+}
+
+.pick-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(18px, 100% + 5px);
+  height: max(18px, var(--slot) * (0.86 * var(--bead) + 0.24));
+  border: 2px solid var(--pick);
+  border-radius: 99px;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+}
+
+.run .pick-ring {
+  z-index: 3;
+}
+
+.run:hover .pick-ring,
+.run:focus-visible .pick-ring,
+.run[aria-pressed="true"] .pick-ring {
+  opacity: 1;
+}
+
+.live-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--now-line);
+}
+
+/* Where the string meets the line for now, over both. */
+.run .live-dot {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 100%;
+  width: max(6px, var(--slot) * 0.28);
+  height: max(6px, var(--slot) * 0.28);
+  box-shadow: 0 0 0 max(1.5px, var(--slot) * 0.08) var(--surface);
+  transform: translate(-50%, -50%);
+}
+
+.string {
+  position: absolute;
+  inset: 0 1.5px;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+}
+
+.bead-room {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.bead {
+  position: relative;
+  flex: none;
+  width: max(var(--bead-min, 6px), var(--slot) * 0.86 * var(--bead));
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+/* The line between the beads: its edge lies under them and its fill over their outlines, so one outline runs around the whole string. */
+.join {
+  position: absolute;
+  block-size: max(2px, var(--slot) * 0.224);
+  background: var(--rim);
+  box-shadow: none;
+}
+
+.join::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: var(--bead-line);
+  border-radius: inherit;
+  background: var(--fill);
+}
+
+.pause,
+.run-break {
+  --left: 28%;
+}
+
+.pause {
+  --cat: var(--matcha);
+  justify-content: center;
+}
+
+.pause .join {
+  left: 5px;
+  right: 5px;
+  border-radius: 99px;
+}
+
+.pause .bead {
+  display: grid;
+  place-items: center;
+  color: var(--on-pastel);
+}
+
+.pause svg {
+  position: relative;
+  z-index: 2;
+  width: 62%;
+  height: 62%;
+}
+
+.run-event {
+  display: flex;
+  align-items: center;
+}
+
+.event-box {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--slot) * 0.06);
+  height: calc(var(--slot) * 0.86);
+  padding: 0 3px;
+  border: 2px dashed var(--event);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--event) 20%, var(--surface));
+}
+
+/* Around the beads it shares time with. */
+.event-box.beside {
+  top: calc(var(--slot) * -0.11);
+  height: calc(var(--slot) * 1.2);
+  border-radius: calc(var(--slot) * 0.36);
+}
+
+.run-event:focus-visible {
+  outline: none;
+}
+
+.run-event:focus-visible .event-box {
+  outline: 3px solid var(--peri-lip);
+  outline-offset: 2px;
+}
+
+.run-name {
+  position: relative;
+  padding: 0 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Not the button, as its label stays whole. */
+.faded .event-box,
+.faded .run-name {
+  opacity: 0.4;
+}
+
+/* The clock times of what is picked, clear of the line for now. */
+.run-time {
+  position: absolute;
+  z-index: 3;
+  top: -23px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--pick);
+}
+
+.run-time.first {
+  left: 0;
+  transform: none;
+}
+
+.run-time.last {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+/* No room for words on a small board: the times are in the list below. */
+@container (max-width: 640px) {
+  .run-name,
+  .run-time {
+    display: none;
+  }
+}
+
+.board-tip {
+  display: none;
+  position: absolute;
+  z-index: 9;
+  top: -32px;
+  left: -10px;
+  max-width: 480px;
+  padding: 5px 11px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: var(--on-ink);
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.board-tip strong {
+  font-weight: 800;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-@container (max-height: 16px) {
-  .when-event span {
+.board-tip span {
+  flex: none;
+}
+
+.run.late .board-tip {
+  left: auto;
+  right: -10px;
+}
+
+/* A phone has no hover, and a tap would leave the label open. */
+@media (min-width: 641px) {
+  .run:hover .board-tip,
+  .run:focus-visible .board-tip,
+  .day-cell:hover .board-tip,
+  .day-cell:focus-visible .board-tip {
+    display: flex;
+  }
+
+  .run:hover .run-time,
+  .run:focus-visible .run-time {
+    visibility: hidden;
+  }
+}
+
+/* The month's board: a row per week, and on each day a string per category. */
+.month-board {
+  --bead-min: 5px;
+}
+
+.month-board .board-row {
+  padding: 3px 0;
+}
+
+.month-board .board-head {
+  padding: 0 0 2px;
+  font-weight: 700;
+}
+
+.month-board .day-open {
+  margin-top: 5px;
+}
+
+.month-days {
+  --drawn: 1190px;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  align-items: start;
+  gap: 0 26px;
+}
+
+/* A day of the month. --slot is the width of a whole bead here.
+   A line is at most --longest: a day's share of --drawn, just over the width of all of them in a 1440px window. */
+.day-cell {
+  --longest: calc((var(--drawn) + 26px) / var(--columns) - 26px);
+  --slot: calc(min(100cqw, var(--longest)) / var(--slots));
+  --size: max(var(--bead-min), var(--slot) * 0.86);
+  position: relative;
+  z-index: 1;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 8px 10px 11px;
+  border-radius: 16px;
+  container-type: inline-size;
+  text-align: left;
+}
+
+.day-cell:hover {
+  background: var(--soft);
+}
+
+.day-cell:hover,
+.day-cell:focus-visible {
+  z-index: 9;
+}
+
+.day-cell[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--pick);
+}
+
+.day-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.day-top strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.day-top strong.best {
+  margin: -4px;
+  padding: 4px;
+  border-radius: 99px;
+  background: var(--best-bg);
+  color: var(--best-text);
+}
+
+.day-top .today-tag {
+  margin: 0;
+}
+
+.day-name {
+  min-width: 17px;
+  color: var(--muted);
+}
+
+.day-cell[aria-current] .day-name {
+  color: var(--text);
+}
+
+.month-picked {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 12px;
+  color: var(--pick);
+}
+
+.day-line {
+  position: relative;
+  display: block;
+  max-width: var(--longest);
+  height: var(--size);
+  margin-top: 8px;
+}
+
+.day-line .empty-slot {
+  top: 50%;
+  width: min(5px, var(--slot) * 0.5);
+  height: min(5px, var(--slot) * 0.5);
+}
+
+.day-string {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.day-string .string {
+  inset: 0;
+}
+
+.day-string .pick-ring {
+  width: max(100% + 6px, var(--size) + 7px);
+  height: calc(var(--size) + 7px);
+  opacity: 1;
+}
+
+.day-cell .board-tip {
+  top: auto;
+  bottom: calc(100% + 4px);
+  left: 0;
+  width: max-content;
+  max-width: 600px;
+  white-space: normal;
+}
+
+.day-cell.late .board-tip {
+  left: auto;
+  right: 0;
+}
+
+.day-cell .board-tip strong {
+  flex: none;
+}
+
+.day-cell .board-tip span {
+  flex: initial;
+}
+
+/* In a narrow window a day has its total under its name. */
+[data-narrower] {
+  .day-cell {
+    width: calc(100% + 12px);
+    margin: 0 -6px;
+    padding: 6px 6px 9px;
+  }
+
+  .day-top {
+    display: block;
+    font-size: 13px;
+  }
+
+  .day-name {
+    display: block;
+    width: fit-content;
+    min-width: 0;
+    line-height: 18px;
+  }
+
+  .day-cell[aria-current] .day-name {
+    margin-left: -6px;
+    padding: 0 6px;
+    border-radius: 99px;
+    background: var(--apricot);
+    color: var(--on-pastel);
+  }
+
+  .day-top .today-tag {
     display: none;
   }
+
+  .day-line {
+    margin-top: 5px;
+  }
+}
+
+/* And the week of the month goes over its days. */
+[data-narrower] .month-board {
+  .board-row {
+    display: block;
+    padding: 0 0 4px;
+    border-top: 1px solid var(--track);
+  }
+
+  .board-head {
+    border: 0;
+  }
+
+  .board-head .month-days {
+    margin-top: 6px;
+  }
+
+  .month-days {
+    gap: 0 10px;
+  }
+
+  .name-rest {
+    display: none;
+  }
+
+  .day-open {
+    min-height: 44px;
+    margin: 0 -8px -6px;
+    padding: 0 8px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    font-size: 14px;
+  }
+
+  /* The tag goes after the total. */
+  .day-open > span {
+    display: contents;
+  }
+
+  .day-open .today-tag {
+    order: 1;
+    margin: 0;
+  }
+
+  .day-open strong {
+    font-size: 19px;
+  }
+
+  /* The day's number is right above it here. */
+  .day-top strong.best {
+    padding-block: 0;
+  }
+
+  /* A long time picked goes to the next line. */
+  .day-top {
+    white-space: normal;
+  }
+
+  .day-top strong {
+    margin-right: 6px;
+  }
+
+  .month-picked {
+    display: inline-block;
+  }
+
+  .board-tip {
+    max-width: 400px;
+  }
+}
+
+.board-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--track);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.foot-average {
+  flex: none;
+  width: 164px;
+  display: flex;
+  flex-direction: column;
+  font-weight: 700;
+  line-height: 19px;
+}
+
+.foot-average strong {
+  color: var(--text);
+}
+
+.foot-note {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 46px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
+.foot-note strong {
+  font-weight: 800;
+  color: var(--text);
+}
+
+.foot-lit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  line-height: 22px;
+}
+
+.foot-lit .dot {
+  width: 14px;
+  height: 14px;
+}
+
+.foot-lit span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.foot-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.foot-buttons button {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 15px;
+  background: var(--soft);
+  color: var(--text);
+  font-weight: 800;
+}
+
+.foot-buttons button:hover {
+  background: var(--sunken);
 }
 
 .count-events {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  height: 36px;
   font-weight: 800;
 }
 
@@ -2265,20 +2942,152 @@ button.ribbon-seg:hover {
   white-space: nowrap;
 }
 
-.when-total {
-  font-size: 12px;
+.went-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.time-went {
+  flex: 999 1 640px;
+  min-width: 0;
+  padding: 20px 24px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.time-went .card-head {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+}
+
+.time-went .entries-empty {
+  min-height: 300px;
+}
+
+.split-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 24px;
   font-weight: 800;
-  text-align: center;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.split-bar {
+  display: flex;
+  gap: 5px;
+  height: 12px;
+}
+
+.split-bar span {
+  flex: 1 1 0;
+  border-radius: 6px;
+}
+
+.went-cats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 18px 40px;
+  align-items: start;
   font-variant-numeric: tabular-nums;
 }
 
-.list-card {
-  flex: 1 1 340px;
-  min-width: 0;
-  padding: 20px;
+.went-cat {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+
+.went-head {
+  display: flex;
+  align-items: center;
   gap: 10px;
+  margin-bottom: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--track);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.went-head strong {
+  flex: 1;
+  font-weight: 800;
+}
+
+.went-head .went-time {
+  flex: none;
+}
+
+.went-time {
+  min-width: 58px;
+  font-weight: 800;
+  text-align: right;
+}
+
+.went-task {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 -12px;
+  padding: 6px 12px;
+  border-radius: 15px;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.went-task:hover,
+.went-task[aria-pressed="true"] {
+  background: var(--soft);
+}
+
+.went-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.went-more {
+  align-self: flex-start;
+  min-height: 44px;
+  padding-left: 24px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.went-more:hover {
+  color: var(--text);
+}
+
+.went-twice {
+  margin: auto 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.list-card {
+  flex: 1 1 390px;
+  min-width: 0;
+  padding: 20px 14px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.list-card h2 {
+  gap: 10px;
+}
+
+.list-card .card-head,
+.entries {
+  padding-right: 6px;
 }
 
 .list-tools {
@@ -2287,7 +3096,16 @@ button.ribbon-seg:hover {
   align-items: center;
 }
 
-.select-pill select,
+.list-tools .chip-button {
+  height: 40px;
+}
+
+.list-tools .clear-pick {
+  height: 36px;
+  background: var(--soft);
+  font-weight: 800;
+}
+
 select.select-pill {
   height: 40px;
   padding: 0 12px;
@@ -2296,38 +3114,328 @@ select.select-pill {
   font-weight: 700;
 }
 
-.select-pill select {
-  width: 100%;
-}
-
-.entries {
+.day-card {
+  flex: 999 1 640px;
+  min-width: 0;
+  padding: 18px 24px;
   display: flex;
   flex-direction: column;
+  gap: 12px;
+}
+
+.day-card .card-head {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.day-card .list-tools {
+  flex-wrap: wrap;
+}
+
+.day-card .entries-empty {
+  min-height: 300px;
+}
+
+.day-legend {
+  margin: -8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* The day from top to bottom: the time on the left, then a string standing up with a card beside each thing on it. */
+.story {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.story-row {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 14px;
+}
+
+.story-time {
+  padding-top: 11px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: right;
+  color: var(--muted);
+}
+
+/* As wide as the room each thing has side by side, so one query below fits any number of them. */
+.story-room {
+  container-type: inline-size;
+  width: calc(100% / var(--lanes));
+}
+
+.story-things {
+  position: relative;
+  width: calc(100% * var(--lanes));
+}
+
+.story-item {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  margin-left: calc(var(--lane) * 24px);
+}
+
+/* The string itself. One thing under the other, the first one runs on behind the rest. */
+.story-things::before,
+.story-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 11.5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--seed);
+}
+
+.story-beside {
+  display: block;
+  margin-left: calc(var(--lane) * 24px + 54px);
+  padding-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+@container (min-width: 250px) {
+  .story-things {
+    display: grid;
+    grid-template-columns: repeat(var(--lanes), minmax(0, 1fr));
+    column-gap: 18px;
+  }
+
+  .story-item {
+    margin-left: 0;
+  }
+
+  .story-things::before,
+  .story-beside {
+    display: none;
+  }
+}
+
+/* A pixel is a minute here, for the beads and for the card. */
+.story-string {
+  --slot: 15px;
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: max(6px, var(--min) * 1px);
+  margin-top: 14px;
+  writing-mode: vertical-lr;
+}
+
+.story-cup {
+  --slot: 30px;
+  --bead: 1;
+  position: relative;
+  flex: none;
+  width: 26px;
+  margin-bottom: 8px;
+}
+
+.event-bead {
+  position: relative;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 14px 4.5px 0;
+  border: 2px dashed var(--event);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--event) 20%, var(--surface));
+}
+
+.story .entry,
+.story-break,
+.story-event {
+  flex: 1 1 0;
+  align-self: flex-start;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.story .entry {
+  min-height: calc(var(--min) * 1px + 14px);
+}
+
+.story .entry-pick {
+  padding: 8px 14px 9px;
+}
+
+/* The whole card picks it, but "Edit session" stays right under the text. */
+.story .entry-pick:last-child {
+  flex: 1;
+}
+
+.story-break {
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+}
+
+.story-break [aria-pressed] {
+  flex: 1;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
   gap: 8px;
-  max-height: 520px;
-  overflow-y: auto;
+  font-size: 14px;
+  text-align: left;
 }
 
-/* The bottom row takes whatever height is left, and empty cards fill it. */
-.bottom-row {
-  flex: 1 0 auto;
-  align-items: stretch;
+.story-break strong {
+  font-weight: 800;
 }
 
-.bottom-row .entries-empty {
-  min-height: 220px;
+.story-break .muted {
+  font-weight: 600;
 }
 
-/* Beside the chart, the list fills the card to the chart's height and scrolls. */
-.top-row {
-  align-items: stretch;
+.story-break .entry-len {
+  margin-left: auto;
 }
 
-.top-row .entries {
+.story-break .chip-button {
+  flex: none;
+  margin-right: 8px;
+  background: var(--track);
+  font-weight: 800;
+}
+
+.story-event {
+  padding: 8px 10px 8px 12px;
+  border: 2px dashed var(--event);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--event) 12%, var(--surface));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.story-event .entry-pick,
+.story-event .entry-pick:last-child {
+  border-radius: 4px;
+  flex: 1 1 170px;
+  padding: 0;
+}
+
+.story-event .chip-button {
+  font-weight: 800;
+}
+
+.faded .story-event,
+.faded .event-bead {
+  border-color: color-mix(in srgb, var(--event) 40%, var(--surface));
+}
+
+.faded .story-event {
+  background: color-mix(in srgb, var(--event) 5%, var(--surface));
+}
+
+.faded .story-event .entry-pick {
+  color: var(--muted);
+}
+
+.story-event .entry-when svg,
+.entry-from svg {
+  width: 14px;
+  height: 14px;
+}
+
+.story-free {
+  grid-column: 2;
+  height: 46px;
+  margin-bottom: 8px;
+  padding-left: 54px;
+  background: radial-gradient(circle, var(--seed) 2.5px, transparent 3px) 0 0 / 26px 11.5px repeat-y;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 46px;
+  color: var(--muted);
+}
+
+.story-now {
+  padding: 2px 0 10px;
+}
+
+.story-now::after {
+  content: "";
+  align-self: center;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--now-line);
+}
+
+.story-now .story-time {
+  padding: 0;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.day-side {
+  flex: 1 1 390px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.day-side .time-went {
+  flex: none;
+}
+
+.rhythm {
+  padding: 18px 24px;
+}
+
+.rhythm h2 {
+  font-size: 22px;
+}
+
+.rhythm dl {
+  margin: 12px 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rhythm dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--track);
+}
+
+.rhythm dt {
+  color: var(--muted);
+}
+
+.rhythm dd {
+  margin: 0;
+  font-weight: 800;
+}
+
+/* As tall as the card beside it, and only this list scrolls. */
+.entries {
   flex: 1 1 0;
   height: 0;
   min-height: 300px;
-  max-height: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
 }
 
 .entries-empty {
@@ -2363,18 +3471,43 @@ select.select-pill {
 }
 
 .entry {
-  padding: 12px 14px;
   border-radius: 20px;
   background: var(--soft);
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  text-align: left;
-  font-weight: 500;
+  align-items: flex-start;
 }
 
 .entry:hover {
   background: var(--sunken);
+}
+
+.entry.picked,
+.framed .entry,
+.framed .story-break {
+  box-shadow: inset 0 0 0 2px var(--pick);
+}
+
+.entry-pick {
+  align-self: stretch;
+  padding: 12px 14px;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  font-weight: 500;
+}
+
+/* Inside the card, as the list would cut its left side. */
+.entries .entry-pick:focus-visible {
+  outline-offset: -3px;
+}
+
+.entry .chip-button {
+  margin: 0 14px 12px;
+  background: var(--track);
+  font-weight: 800;
 }
 
 .entry-top {
@@ -2399,7 +3532,7 @@ select.select-pill {
 .entry-title svg {
   width: 16px;
   height: 16px;
-  color: var(--matcha-lip);
+  color: var(--break-eyebrow);
 }
 
 .entry-len {
@@ -2417,66 +3550,27 @@ select.select-pill {
   gap: 6px;
 }
 
+.entry-when svg {
+  flex: none;
+}
+
+/* On a narrow card the category and the face go to a second line together. */
+.entry .entry-when {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.entry .entry-when span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .entry-note {
-  margin-top: 4px;
-  font-size: 13px;
+  margin-top: 3px;
+  font-size: 14px;
   line-height: 1.45;
   user-select: text;
-}
-
-.table-card {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.breakdown {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.breakdown th {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted);
-  text-align: right;
-  padding: 0 0 8px 12px;
-  white-space: nowrap;
-}
-
-.breakdown th:first-child,
-.breakdown td:first-child {
-  text-align: left;
-  padding-left: 0;
-  width: 100%;
-}
-
-.breakdown td {
-  text-align: right;
-  padding: 8px 0 8px 12px;
-  white-space: nowrap;
-  vertical-align: top;
-  border-top: 1px dashed var(--line);
-}
-
-.breakdown td:last-child {
-  font-weight: 800;
-}
-
-/* Task names can be long: they wrap instead of pushing the numbers past the card. */
-.breakdown.intentions td:first-child {
-  white-space: normal;
-}
-
-.breakdown.intentions .row-name {
-  display: inline;
-  overflow-wrap: anywhere;
 }
 
 .row-name {
@@ -2490,108 +3584,6 @@ select.select-pill {
   width: 16px;
   height: 16px;
   color: var(--matcha-lip);
-}
-
-.ratio-bar {
-  height: 8px;
-  margin-top: 6px;
-  border-radius: 4px;
-  background: var(--soft);
-  overflow: hidden;
-}
-
-.ratio-bar span {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-}
-
-.day-chart {
-  position: relative;
-  height: 220px;
-  margin: 8px 0 26px 30px;
-}
-
-.grid-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1px dashed var(--line);
-}
-
-.grid-line span {
-  position: absolute;
-  left: -30px;
-  top: -8px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.bars {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.bars.dense {
-  gap: 3px;
-}
-
-.bar-slot {
-  position: relative;
-  flex: 1;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  outline: none;
-}
-
-.day-chart .bar {
-  width: min(28px, 100%);
-  min-height: 4px;
-  border-radius: 8px;
-}
-
-.bar-slot:hover .bar,
-.bar-slot:focus-visible .bar {
-  filter: brightness(1.05) saturate(1.15);
-}
-
-.bar-label {
-  position: absolute;
-  bottom: -22px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.bar-label.faint {
-  visibility: hidden;
-}
-
-.bar-tip {
-  display: none;
-  position: absolute;
-  top: -8px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  background: var(--ink);
-  color: var(--on-ink);
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 700;
-  z-index: 2;
-  flex-direction: column;
-  align-items: center;
-}
-
-.bar-slot:hover .bar-tip,
-.bar-slot:focus-visible .bar-tip {
-  display: flex;
 }
 
 /* Settings */
@@ -3218,10 +4210,6 @@ select.select-pill {
     flex-basis: 170px;
   }
 
-  .analytics-row {
-    flex-wrap: wrap;
-  }
-
   .stage {
     gap: 28px;
     padding: 24px;
@@ -3251,438 +4239,6 @@ select.select-pill {
   }
 }
 
-/* Day analytics: the week as a strip, the day told in order. */
-
-.week-strip {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
-  padding: 10px;
-  border-radius: 28px;
-  background: var(--surface);
-}
-
-.strip-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 4px 10px;
-  border-radius: 20px;
-  font-weight: 800;
-}
-
-.strip-day:hover:not(:disabled) {
-  background: var(--soft);
-}
-
-.strip-day:disabled {
-  opacity: 0.45;
-}
-
-.strip-day.today {
-  background: var(--soft);
-}
-
-.strip-day.selected {
-  background: var(--ink);
-  color: var(--on-ink);
-}
-
-.strip-name {
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.strip-bar {
-  position: relative;
-  width: 14px;
-  height: 34px;
-  border-radius: 7px;
-  background: var(--sunken);
-  overflow: hidden;
-}
-
-.strip-bar span {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 7px;
-  background: var(--peri);
-}
-
-.strip-day.selected .strip-bar {
-  background: rgb(255 255 255 / 0.18);
-}
-
-.strip-day.selected .strip-bar span {
-  background: var(--apricot);
-}
-
-.strip-total {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.tile-goal {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-/* On the apricot tile the goal reads in the tile's own ink, in both themes. */
-.tile-goal .goal-label {
-  color: var(--on-pastel);
-}
-
-.felt-faces {
-  display: flex;
-  gap: 4px;
-  min-height: 30px;
-}
-
-.story-card-wrap {
-  flex: 999 1 560px;
-  min-width: 0;
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.story {
-  --story-time: 46px;
-  --story-dot: 16px;
-  --story-gap: 14px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  position: relative;
-}
-
-/* "10:00 AM" is the longest time; 24-hour times fit the narrower column. */
-.story:lang(en) {
-  --story-time: 66px;
-}
-
-/* The rail the sessions hang from, through the middle of the dots. */
-.story::before {
-  content: "";
-  position: absolute;
-  left: calc(var(--story-time) + var(--story-gap) + var(--story-dot) / 2 - 1.5px);
-  top: 14px;
-  bottom: 14px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--sunken);
-}
-
-.story-item {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.story-gap {
-  margin-left: calc(var(--story-time) + var(--story-dot) + var(--story-gap) * 2);
-  padding: 6px 12px;
-  align-self: flex-start;
-  border-radius: 999px;
-  border: 2px dashed var(--line);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.story-row {
-  display: grid;
-  grid-template-columns: var(--story-time) var(--story-dot) minmax(0, 1fr);
-  align-items: start;
-  column-gap: var(--story-gap);
-  position: relative;
-}
-
-.story-time {
-  padding-top: 14px;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--muted);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.story-dot {
-  margin-top: 14px;
-  width: var(--story-dot);
-  height: var(--story-dot);
-  border-radius: 50%;
-  box-shadow: 0 0 0 4px var(--surface);
-  position: relative;
-}
-
-.story-row.break .story-time,
-.story-row.break .story-dot {
-  padding-top: 0;
-  margin-top: 8px;
-}
-
-.story-row.break .story-time {
-  margin-top: 6px;
-}
-
-.story-card {
-  padding: 12px 16px;
-  border-radius: 20px;
-  background: var(--soft);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: left;
-  font-weight: 500;
-}
-
-.story-card:hover {
-  background: var(--sunken);
-}
-
-.story-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.story-title {
-  font-family: var(--heading);
-  font-weight: 800;
-  font-size: 17px;
-}
-
-.story-len {
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.story-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.story-tag {
-  padding: 2px 9px;
-  border-radius: 999px;
-  color: var(--on-pastel);
-  font-weight: 800;
-}
-
-.story-note {
-  margin-top: 4px;
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-.story-break {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--break-stage);
-  color: var(--break-text);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.story-break svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* A calendar event in the day's story: dashed, in the calendar's colour. */
-.story-row.event .story-dot {
-  background: var(--surface);
-  border: 3px dashed var(--event, var(--peri-lip));
-}
-
-.story-event {
-  border: 2px dashed var(--event, var(--peri-lip));
-  background: color-mix(in srgb, var(--event, var(--peri)) 14%, var(--surface));
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px 10px 16px;
-}
-
-.story-event:hover {
-  background: color-mix(in srgb, var(--event, var(--peri)) 14%, var(--surface));
-}
-
-.story-event-open {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: left;
-  font-weight: 500;
-}
-
-.story-event .story-meta svg,
-.story-from svg {
-  width: 13px;
-  height: 13px;
-}
-
-.story-from {
-  display: inline-flex;
-}
-
-/* A task that carried on from the one before it, in the same session. */
-.next-tag {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--lemon);
-  color: var(--on-pastel);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.entry-when .next-tag {
-  margin-right: 6px;
-}
-
-.story-cal svg {
-  vertical-align: -2px;
-  margin-right: 5px;
-}
-
-.story-event-side {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.story-count {
-  flex: none;
-  height: 32px;
-  background: var(--surface);
-  font-weight: 800;
-}
-
-.went-card {
-  flex: 1 1 320px;
-  min-width: 0;
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.went-bar {
-  display: flex;
-  gap: 3px;
-  height: 18px;
-  border-radius: 9px;
-  overflow: hidden;
-}
-
-.went-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.went-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 70px;
-  gap: 10px;
-  align-items: center;
-  font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.went-list strong {
-  text-align: right;
-}
-
-.went-sub {
-  margin: 8px 0 0;
-  font-size: 15px;
-  color: var(--muted);
-}
-
-/* "By task" with its Copy button for a work diary. */
-.went-sub-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.went-sub-row .went-sub {
-  margin: 0;
-}
-
-.went-pip {
-  margin-top: auto;
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* Week chart: the best day gets a tag, each column a dot per session of the goal. */
-
-.when-total.best {
-  align-self: center;
-  padding: 1px 10px;
-  border-radius: 999px;
-  background: var(--lemon);
-  color: var(--on-pastel);
-}
-
-.when-goal {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-
-.when-goal span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--seed);
-}
-
-.when-goal span.on {
-  background: var(--matcha-lip);
-}
-
-.t-short {
-  display: none;
-}
-
 .show-all {
   height: 44px;
   border-radius: 16px;
@@ -3691,90 +4247,13 @@ select.select-pill {
   font-size: 14px;
 }
 
-/* The Day view shows the week as a list on a desktop and as a strip on a phone. */
-
 .phone-only {
   display: none;
 }
 
-.day-side {
-  flex: 1 1 320px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.day-side .went-card {
-  flex: 1 1 auto;
-}
-
-.week-list {
-  padding: 18px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.week-list .card-head {
-  padding: 0 6px 8px;
-}
-
-.wl-day {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 70px;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: 14px;
-  font-size: 13px;
-  font-weight: 800;
-  text-align: left;
-}
-
-.wl-day:hover:not(:disabled) {
-  background: var(--soft);
-}
-
-.wl-day:disabled {
-  opacity: 0.45;
-}
-
-.wl-bar {
-  height: 10px;
-  border-radius: 5px;
-  background: var(--soft);
-  overflow: hidden;
-}
-
-.wl-bar span {
-  display: block;
-  height: 100%;
-  border-radius: 5px;
-  background: var(--peri);
-}
-
-.wl-total {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.wl-day.selected {
-  background: var(--ink);
-  color: var(--on-ink);
-}
-
-.wl-day.selected .wl-bar {
-  background: rgb(255 255 255 / 0.18);
-}
-
-.wl-day.selected .wl-bar span {
-  background: var(--apricot);
-}
-
 /* Fitting the window. The app is zoomed (src/fit.ts) so it is always about
-   760px tall inside; these rules make the timer and the day view use that
-   height exactly, with long lists scrolling inside their own card. */
+   760px tall inside; these rules make the timer use that height
+   exactly, with long lists scrolling inside their own card. */
 
 @media (min-width: 641px) {
   .shell {
@@ -3918,49 +4397,7 @@ select.select-pill {
   }
 }
 
-/* Day analytics fits the window: the day's story and the side column scroll
-   inside their cards instead of the page scrolling. */
 @media (min-width: 641px) {
-  .analytics.day-range {
-    padding-bottom: 4px;
-  }
-
-  .shell:has(.mini-timer) .analytics.day-range {
-    padding-bottom: 84px;
-  }
-
-  .analytics.day-range .top-row {
-    flex: 1 1 0;
-    min-height: 260px;
-  }
-
-  .story-card-wrap {
-    min-height: 0;
-  }
-
-  .story-scroll {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow-y: auto;
-    margin-right: -10px;
-    padding-right: 10px;
-  }
-
-  .analytics.day-range .day-side {
-    min-height: 0;
-    overflow-y: auto;
-    border-radius: 32px;
-  }
-
-  .analytics.day-range .day-side .went-card {
-    flex: 1 0 auto;
-  }
-
-  .analytics.day-range .wl-day {
-    padding: 5px 10px;
-  }
-
-  /* A little tighter at the top so the day itself gets the room. */
   .analytics {
     gap: 12px;
   }
@@ -3968,60 +4405,15 @@ select.select-pill {
   .page-head h1 {
     font-size: 34px;
   }
-
-  .tile {
-    padding: 14px 20px;
-  }
-
-  .tile-value {
-    font-size: 30px;
-  }
 }
 
-/* Week and month: the chart and the session list fill the first screen, and
-   the tables below are a scroll away. */
+/* The session list fades out at the bottom while there's more to scroll, so the
+   next session melts away instead of being sliced by the card's edge. */
 @media (min-width: 641px) {
-  .analytics.week-range .top-row,
-  .analytics.month-range .top-row {
-    flex: 0 0 calc(100% - 176px);
-    min-height: 360px;
-    /* A smaller Size gives the app more room; let that show more of the page
-       instead of stretching the chart. */
-    max-height: 700px;
-  }
-
-  .shell:has(.mini-timer) .analytics.week-range .top-row,
-  .shell:has(.mini-timer) .analytics.month-range .top-row {
-    flex-basis: calc(100% - 256px);
-  }
-
-  /* The row has a fixed height here, so the session list takes what's left
-     of its card and scrolls, instead of keeping a minimum that spills out. */
-  .analytics.week-range .list-card,
-  .analytics.month-range .list-card,
-  .analytics.week-range .top-row .entries,
-  .analytics.month-range .top-row .entries {
-    min-height: 0;
-  }
-
-  /* The list fades out at the bottom while there's more to scroll, so the
-     next session melts away instead of being sliced by the card's edge. */
-  .analytics.week-range .top-row .entries,
-  .analytics.month-range .top-row .entries {
+  .entries {
     mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent);
     animation: list-fade linear both;
     animation-timeline: scroll(self);
-  }
-
-  .analytics.week-range .when-chart {
-    flex: 1 1 0;
-    min-height: 0;
-  }
-
-  .analytics.week-range .when-col {
-    flex: 1 1 0;
-    height: auto;
-    min-height: 120px;
   }
 }
 

@@ -12,7 +12,7 @@ import {
 } from "./store";
 import * as T from "./timer";
 import { addDays, clockTime, startOfDay, startOfWeek } from "./dates";
-import { previousRange, rangeFor, type Range } from "./analytics";
+import { previousRange, rangeFor, switchRange, type Range } from "./analytics";
 import { TimerPane, upClock } from "./components/TimerPane";
 import { TodayRibbon, type LiveBlock } from "./components/TodayRibbon";
 import { SideTracker } from "./components/SideTracker";
@@ -36,7 +36,7 @@ import { DemoBanner } from "./components/DemoBanner";
 import { TestTag, UpdatePill } from "./components/UpdatePill";
 import { useUpdater } from "./updates";
 import { openMain, useFloatTimer, type FloatAction, type FloatState } from "./float";
-import { isLive, type Live } from "./live";
+import { isLive, withLive, type Live } from "./live";
 
 type View = "timer" | "analytics" | "settings";
 
@@ -109,6 +109,8 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [categories, setCategories] = useState<Category[]>([]);
+  // Removed ones too, so Analytics still names the category of past sessions.
+  const [allCategories, setAllCategories] = useState<Category[]>([]);
   const [view, setView] = useState<View>("timer");
   const [live, setLive] = useState<Live>(loadLive);
   const [plannedMin, setPlannedMin] = useState(defaultSettings.focusMinutes);
@@ -247,9 +249,12 @@ export default function App() {
     [google, settings.calendar.showEvents, settings.calendar.hidden, settings.language],
   );
 
-  // The day on the Today ribbon, and the day or week open in Analytics.
+  // A day open in Analytics compares with the week before. Its events load with its week's, so the next day doesn't ask Google again.
+  const around = useMemo(() => (range.kind === "day" ? switchRange(range, "week") : range), [range]);
+
+  // The day on the Today ribbon, and the week open in Analytics.
   useEvents(fetchEvents, day, addDays(day, 1), setEvents);
-  useEvents(fetchEvents, range.from, range.to, setRangeEvents, range.kind === "month");
+  useEvents(fetchEvents, around.from, around.to, setRangeEvents, range.kind === "month");
 
   // Changes at midnight, so the lists below reload even while Stint sits in the tray.
   const todayStart = startOfDay(now);
@@ -257,7 +262,7 @@ export default function App() {
     if (!store) return;
     const from = startOfWeek(day);
     const t = todayStart;
-    const prev = previousRange(range);
+    const prev = previousRange(around);
     const rangeWeek = startOfWeek(range.from);
     const [w, td, rs, ps, rw, h] = await Promise.all([
       store.sessionsBetween(from, addDays(from, 7)),
@@ -271,11 +276,15 @@ export default function App() {
     setWeek(w);
     setToday(td);
     setRangeData({ sessions: rs, previous: ps, week: rw });
-  }, [store, day, range, todayStart]);
+  }, [store, day, range, around, todayStart]);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    store?.allCategories().then(setAllCategories);
+  }, [store, categories]);
 
   // The Today ribbon follows the date over to the new day when it was on today.
   const lastToday = useRef(todayStart);
@@ -952,13 +961,11 @@ export default function App() {
       ) : view === "analytics" ? (
         <AnalyticsView
           range={range}
-          sessions={rangeData.sessions}
-          previous={rangeData.previous}
-          week={rangeData.week}
-          categories={categories}
+          sessions={withLive(rangeData.sessions, live, range, now)}
+          previous={withLive(rangeData.previous, live, previousRange(around), now)}
+          categories={allCategories}
           now={now}
-          dailyGoal={settings.dailyGoal}
-          events={unconverted(rangeEvents, rangeData.sessions)}
+          events={unconverted(rangeEvents, rangeData.week)}
           onRange={setRange}
           onOpen={setEditing}
           onEvent={setOpenEvent}

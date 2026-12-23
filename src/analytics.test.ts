@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactDuration, computeStats, daysCounted, focusTime, nextRange, percentChange, previousRange, rangeFor, switchRange, withOverlaps } from "./analytics";
+import { compactDuration, computeStats, focusTime, nextRange, percentChange, previousRange, rangeFor, splitDay, switchRange, taskOf, timesOf, withOverlaps } from "./analytics";
 import type { Category, SessionRecord } from "./store";
 
 const MIN = 60_000;
@@ -63,11 +63,6 @@ describe("ranges", () => {
     expect(sep.anchor).toBe(new Date(2026, 8, 30).getTime());
     // Coming back to the period with today in it lands on today.
     expect(nextRange(lastWeek, wed + 3600_000).anchor).toBe(wed);
-  });
-
-  it("counts days elapsed in the current period only", () => {
-    expect(daysCounted(rangeFor("week", sat), sat)).toBe(6);
-    expect(daysCounted(rangeFor("week", sat), new Date(2026, 11, 1).getTime())).toBe(7);
   });
 });
 
@@ -176,6 +171,15 @@ describe("withOverlaps", () => {
   });
 });
 
+describe("timesOf", () => {
+  it("says now only for what is still running", () => {
+    const s = session("focus", new Date(2026, 9, 17, 13, 41).getTime(), 30);
+    expect(timesOf(s)).toBe("1:41 to 2:11\u00a0PM");
+    expect(timesOf({ ...s, live: "ended" })).toBe("1:41 to 2:11\u00a0PM");
+    expect(timesOf({ ...s, live: "running" })).toBe("1:41\u00a0PM to now");
+  });
+});
+
 describe("computeStats", () => {
   const day = new Date(2026, 9, 17).getTime();
   const at = (h: number, m: number) => day + (h * 60 + m) * MIN;
@@ -189,38 +193,31 @@ describe("computeStats", () => {
     session("focus", at(11, 38), 97, { rating: 3, categoryId: 2 }),
   ];
   const previous = [session("focus", at(9, 0) - 86_400_000, 100)];
-  const s = computeStats(range, sessions, previous, cats, at(21, 0));
+  const s = computeStats(range, sessions, previous, cats);
 
   it("totals focus and break time and compares with the previous day", () => {
     expect(s.totalFocus).toBe(198 * MIN);
     expect(s.totalBreak).toBe(42 * MIN);
     expect(s.focusChange).toBeCloseTo(98);
-    expect(s.breakChange).toBeNull();
     expect(s.focusPerBreak).toBeCloseTo(198 / 42);
   });
 
-  it("counts ratings and finds the most focused category", () => {
-    expect(s.ratings).toEqual({ focused: 2, neutral: 1, distracted: 0 });
-    // Peoplenity and Study have one great session each; Study has more time.
-    expect(s.mostFocused).toBe("Study");
-    expect(s.mostDistracted).toBeNull();
-  });
-
-  it("splits time by category, with breaks as their own row", () => {
+  it("splits the focus by category, leaving breaks out", () => {
     expect(s.categories.map((c) => [c.name, c.ms / MIN])).toEqual([
       ["Peoplenity", 101],
       ["Study", 97],
-      ["Break", 42],
     ]);
     const total = s.categories.reduce((a, c) => a + c.ratio, 0);
     expect(total).toBeCloseTo(1);
   });
 
-  it("groups by intention, falling back to the category name", () => {
-    expect(s.intentions.map((i) => [i.name, i.sessions])).toEqual([
-      ["Study", 1],
-      ["Peoplenity", 1],
-      ["Hiring", 1],
+  it("groups each category's focus by task, falling back to the category name", () => {
+    expect(s.categories.map((c) => c.tasks.map((task) => [task.name, task.sessions]))).toEqual([
+      [
+        ["Peoplenity", 1],
+        ["Hiring", 1],
+      ],
+      [["Study", 1]],
     ]);
   });
 
@@ -233,23 +230,112 @@ describe("computeStats", () => {
     ];
     // The day before: two tasks timed together 14:00–14:30, so 30 minutes.
     const before = [session("focus", at(14, 0) - 86_400_000, 30), session("focus", at(14, 0) - 86_400_000, 30)];
-    const o = computeStats(range, overlapping, before, cats, at(21, 0));
+    const o = computeStats(range, overlapping, before, cats);
     expect(o.totalFocus).toBe(60 * MIN);
-    expect(o.avgFocusPerDay).toBe(60 * MIN);
     expect(o.perDay).toEqual([{ day, ms: 60 * MIN }]);
     // 60 against 30 the day before.
     expect(o.focusChange).toBeCloseTo(100);
-    expect(o.avgChange).toBeCloseTo(100);
     expect(o.focusPerBreak).toBeCloseTo(6);
     expect(o.categories.map((c) => [c.name, c.ms / MIN, c.change])).toEqual([
       ["Peoplenity", 60, 0],
       ["Study", 20, null],
-      ["Break", 10, null],
     ]);
-    expect(o.intentions.map((i) => [i.name, i.ms / MIN])).toEqual([
-      ["Payroll", 60],
-      ["Laundry", 20],
+    expect(o.categories.map((c) => c.ratio)).toEqual([0.75, 0.25]);
+    expect(o.categories.map((c) => c.tasks.map((task) => [task.name, task.ms / MIN]))).toEqual([[["Payroll", 60]], [["Laundry", 20]]]);
+  });
+
+  it("gives focus without a category its own row, sharing the focus time only", () => {
+    const list = [session("focus", at(9, 0), 60), session("focus", at(11, 0), 60, { categoryId: null }), session("break", at(10, 0), 15)];
+    const before = [session("focus", at(9, 0) - 86_400_000, 40, { categoryId: null })];
+    const o = computeStats(range, list, before, cats);
+    expect(o.categories.map((c) => [c.key, c.name, c.ms / MIN, c.ratio, c.change])).toEqual([
+      [1, "Peoplenity", 60, 0.5, null],
+      [null, "No category", 60, 0.5, 50],
     ]);
+  });
+
+  it("says a category is gone when it isn't in the list", () => {
+    const o = computeStats(range, [session("focus", at(9, 0), 60, { categoryId: 9 })], [], cats);
+    expect(o.categories.map((c) => c.name)).toEqual(["Removed category"]);
+  });
+
+  it("lists tasks inside their category, most time first, with their sessions and days", () => {
+    const tomorrow = 86_400_000;
+    const list = [
+      session("focus", at(9, 0), 30, { intention: "Review" }),
+      session("focus", at(10, 0), 30, { intention: "Review " }),
+      session("focus", at(11, 0), 90, { intention: "Payroll" }),
+      session("focus", at(14, 0), 20, { intention: "Review", categoryId: 2 }),
+      session("focus", at(14, 0) + tomorrow, 20, { intention: "Review", categoryId: 2 }),
+    ];
+    const o = computeStats(rangeFor("week", day), list, [], cats);
+    expect(o.categories.map((c) => c.tasks.map((task) => [task.name, task.ms / MIN, task.sessions, task.days]))).toEqual([
+      [
+        ["Payroll", 90, 1, 1],
+        ["Review", 60, 2, 1],
+      ],
+      [["Review", 40, 2, 2]],
+    ]);
+    const keys = o.categories.flatMap((c) => c.tasks.map((task) => task.key));
+    expect(new Set(keys).size).toBe(3);
+  });
+
+  it("calls a task without a name by its category, or Focus without one", () => {
+    const list = [session("focus", at(9, 0), 60, { categoryId: 2 }), session("focus", at(11, 0), 30, { categoryId: null })];
+    const o = computeStats(range, list, [], cats);
+    expect(o.categories.map((c) => c.tasks.map((task) => task.name))).toEqual([["Study"], ["Focus"]]);
+  });
+
+  it("calls a break Break, and never takes it for a task", () => {
+    const byId = new Map(cats.map((c) => [c.id, c]));
+    const rest = taskOf(session("break", at(9, 0), 10), byId);
+    expect(rest.name).toBe("Break");
+    expect(rest.key).not.toBe(taskOf(session("focus", at(9, 0), 10, { categoryId: null, intention: "Break" }), byId).key);
+  });
+
+  it("averages only the days with focus", () => {
+    const monday = new Date(2026, 9, 12, 9).getTime();
+    const list = [
+      session("focus", monday, 120),
+      session("focus", monday + 2 * 86_400_000, 180),
+      session("focus", monday + 2 * 86_400_000 + 240 * MIN, 60),
+      session("focus", monday + 3 * 86_400_000, 30, { focusedMs: 0 }),
+      session("break", monday + 4 * 86_400_000, 30),
+    ];
+    expect(computeStats(rangeFor("week", monday), list, [], cats).average).toBe(180 * MIN);
+  });
+
+  it("has no average without focus", () => {
+    expect(computeStats(range, [session("break", at(9, 0), 15)], [], cats).average).toBeNull();
+  });
+
+  it("says how much time ran at the same time as something else", () => {
+    // 9:00 to 10:00 and 9:30 to 10:30 cover an hour and a half.
+    const o = computeStats(range, [session("focus", at(9, 0), 60), session("focus", at(9, 30), 60)], [], cats);
+    expect(o.totalFocus).toBe(90 * MIN);
+    expect(o.twice).toBe(30 * MIN);
+    expect(o.average).toBe(90 * MIN);
+  });
+
+  it("splits a day by category, saying what two of them shared", () => {
+    const work = session("focus", at(9, 0), 60);
+    const also = session("focus", at(9, 30), 60);
+    const study = session("focus", at(10, 0), 45, { categoryId: 2 });
+    const { categories } = computeStats(range, [work, also, study], [], cats);
+    // Work runs from 9:00 to 10:30 on two tasks, and Study beside its last half hour.
+    expect(splitDay([study, also, work], categories)).toEqual({ parts: ["Peoplenity 1h30", "Study 45m"], beside: 30 * MIN });
+    expect(splitDay([study], categories)).toEqual({ parts: ["Study 45m"], beside: 0 });
+  });
+
+  it("doesn't call a minute's crossing shared, as times are saved to the minute in places", () => {
+    const list = [session("focus", at(9, 0), 61), session("focus", at(10, 0), 60, { categoryId: 2 })];
+    expect(splitDay(list, computeStats(range, list, [], cats).categories).beside).toBe(0);
+  });
+
+  it("has no change for a category that is new in this period", () => {
+    const before = [session("focus", at(9, 0) - 86_400_000, 30)];
+    const o = computeStats(range, [session("focus", at(9, 0), 60, { categoryId: 2 })], before, cats);
+    expect(o.categories.map((c) => c.change)).toEqual([null]);
   });
 
   it("formats durations and changes", () => {

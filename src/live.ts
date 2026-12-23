@@ -1,5 +1,7 @@
-import type * as T from "./timer";
-import type { DoneTask } from "./tasks";
+import type { Range } from "./analytics";
+import type { SessionRecord } from "./store";
+import { taskRecords, type DoneTask } from "./tasks";
+import * as T from "./timer";
 
 // The running timer and what it's for, kept in localStorage so a restart of
 // the app doesn't lose a session in progress.
@@ -10,6 +12,22 @@ export type Live = { timer: T.Timer; intention: string; categoryId: number | nul
 
 /** A second task timed in flow beside the main timer: no alarms, breaks or reflection. */
 export type Side = { timer: T.Timer; intention: string; categoryId: number | null };
+
+/** A period's saved sessions with what is in progress, as it would be saved `now`, newest first. */
+export function withLive(saved: SessionRecord[], live: Live, range: Range, now: number): SessionRecord[] {
+  /** What a timer has so far, with ids no saved record has, counting down from `id`. */
+  const records = ({ timer, intention, categoryId }: Side, done: DoneTask[], id: number): SessionRecord[] => {
+    if (timer.status === "idle") return [];
+    const { kind, startedAt, plannedMs } = timer;
+    // The app's clock ticks a few times a second, so a timer that just started can be ahead of it.
+    const endedAt = Math.max(now, startedAt);
+    const task = kind === "focus" ? { intention: intention.trim(), categoryId } : { intention: "", categoryId: null };
+    const record = { kind, ...task, startedAt, endedAt, plannedMs, focusedMs: T.elapsed(timer, endedAt), reflection: "", rating: 0 };
+    return taskRecords(record, done).map((r, i, all) => ({ ...r, id: id - i, live: i < all.length - 1 ? "ended" : "running" }));
+  };
+  const inProgress = [...(live.side ? records(live.side, [], -1) : []), ...records(live, live.done ?? [], -2)];
+  return [...inProgress.filter((s) => s.startedAt >= range.from && s.startedAt < range.to), ...saved].sort((a, b) => b.startedAt - a.startedAt);
+}
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null;
 const isNumber = (x: unknown) => typeof x === "number" && Number.isFinite(x);

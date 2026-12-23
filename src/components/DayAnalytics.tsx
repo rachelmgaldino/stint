@@ -1,213 +1,44 @@
-import { compactDuration, focusTime, type Stats } from "../analytics";
-import { clockTime, startOfDay, timeRange, timeSpan, weekDays } from "../dates";
-import type { Category, SessionRecord } from "../store";
-import { soft } from "../colors";
-import { useEffect, useState } from "react";
-import { CalendarIcon, CoffeeIcon, CopyIcon, DownloadIcon, PlusIcon } from "./icons";
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { categoryLook, shortDuration, sum, timesOf, type Filter, type Picked } from "../analytics";
+import { beadsOf, dayStory, eventsOn, type InStory, type StoryRow } from "../beads";
+import { clockTime, startOfDay, timeRange } from "../dates";
 import { countable, eventKey, type CalendarEvent } from "../google";
-import type { CSSProperties } from "react";
-import { GoalSprouts, Pip, RatingFace } from "./Pip";
-import { capitalize, formatDate, t } from "../i18n";
+import { t } from "../i18n";
 import { copyText, saveReport } from "../platform";
-import { dayCsv, daySummary, isoDay, tasksSummary } from "../report";
-import { countSessions, firstParts, isNextTask, joinParts } from "../tasks";
+import { dayCsv, daySummary, isoDay } from "../report";
+import type { Category, SessionRecord } from "../store";
+import { joinParts } from "../tasks";
+import { Beads, LiveDot } from "./Beads";
+import { CalendarIcon, CoffeeIcon, CopyIcon, DownloadIcon, PlusIcon } from "./icons";
+import { Pip } from "./Pip";
+import { Entry } from "./SessionList";
+
+const MIN = 60_000;
 
 type Props = {
   day: number;
-  /** The day's sessions, focus and breaks. */
-  sessions: SessionRecord[];
-  /** Every session of the week the day is in. */
-  week: SessionRecord[];
-  stats: Stats;
-  categories: Category[];
   now: number;
-  dailyGoal: number;
-  /** The day's calendar events that haven't been made into sessions. */
+  /** The day's sessions and breaks under the filter. */
+  sessions: SessionRecord[];
+  /** The ones of the picked task, or all of them without one. */
+  listed: SessionRecord[];
+  /** How many the day has in all. */
+  total: number;
+  /** The week's calendar events that haven't been made into sessions. */
   events: CalendarEvent[];
-  onDay(d: number): void;
+  categories: Category[];
+  byId: Map<number, Category>;
+  filter: Filter;
+  picked: Picked;
+  onPick(p: Picked): void;
   onOpen(s: SessionRecord): void;
   onEvent(e: CalendarEvent): void;
   /** Makes a past event into a focus session. */
   onCountEvent(e: CalendarEvent): void;
   onAdd(): void;
+  /** Where the time went. */
+  children: ReactNode;
 };
-
-const focusOf = (list: SessionRecord[]) => focusTime(list.filter((s) => s.kind === "focus"));
-
-function weekTotals(day: number, week: SessionRecord[]) {
-  const days = weekDays(day);
-  const totals = days.map((d) => focusOf(week.filter((s) => startOfDay(s.startedAt) === d)));
-  return { days, totals, max: Math.max(...totals, 3_600_000) };
-}
-
-/** On a phone, the week as seven small buttons, each with a bar for its focus time. */
-function WeekStrip({ day, week, now, onDay }: { day: number; week: SessionRecord[]; now: number; onDay(d: number): void }) {
-  const { days, totals, max } = weekTotals(day, week);
-  const today = startOfDay(now);
-  return (
-    <nav className="week-strip" aria-label={t().analytics.kinds.week}>
-      {days.map((d, i) => (
-        <button
-          key={d}
-          className={d === day ? "strip-day selected" : d === today ? "strip-day today" : "strip-day"}
-          aria-pressed={d === day}
-          onClick={() => onDay(d)}
-        >
-          <span className="strip-name">
-            {capitalize(formatDate(d, { weekday: "short" }))} {new Date(d).getDate()}
-          </span>
-          <span className="strip-bar" aria-hidden="true">
-            <span style={{ height: `${(totals[i] / max) * 100}%` }} />
-          </span>
-          <span className="strip-total">{totals[i] ? compactDuration(totals[i]) : "–"}</span>
-        </button>
-      ))}
-    </nav>
-  );
-}
-
-/** On a desktop, the week as a list in the side column: a row per day with a sideways bar. */
-function WeekList({ day, week, onDay }: { day: number; week: SessionRecord[]; onDay(d: number): void }) {
-  const { days, totals, max } = weekTotals(day, week);
-  return (
-    <section className="card week-list" aria-label={t().analytics.kinds.week}>
-      <div className="card-head">
-        <h2>{t().analytics.thisWeek}</h2>
-      </div>
-      {days.map((d, i) => (
-        <button
-          key={d}
-          className={d === day ? "wl-day selected" : "wl-day"}
-          aria-pressed={d === day}
-          onClick={() => onDay(d)}
-        >
-          <span className="wl-name">
-            {capitalize(formatDate(d, { weekday: "short" }))} {new Date(d).getDate()}
-          </span>
-          <span className="wl-bar" aria-hidden="true">
-            <span style={{ width: `${(totals[i] / max) * 100}%` }} />
-          </span>
-          <span className="wl-total">{totals[i] ? compactDuration(totals[i]) : "–"}</span>
-        </button>
-      ))}
-    </section>
-  );
-}
-
-/** The day told in order: each session with its note, breaks between, calendar events, and the free time in the gaps. */
-function DayStory({ sessions, events, now, colorOf, byId, onOpen, onEvent, onCount }: {
-  sessions: SessionRecord[];
-  events: CalendarEvent[];
-  now: number;
-  colorOf(s: SessionRecord): string;
-  byId: Map<number, Category>;
-  onOpen(s: SessionRecord): void;
-  onEvent(e: CalendarEvent): void;
-  onCount(e: CalendarEvent): void;
-}) {
-  type Item = { start: number; end: number; session?: SessionRecord; event?: CalendarEvent };
-  const ordered: Item[] = [
-    ...sessions.map((s) => ({ start: s.startedAt, end: s.endedAt, session: s })),
-    ...events.filter((e) => !e.allDay).map((e) => ({ start: e.start, end: e.end, event: e })),
-  ].sort((a, b) => a.start - b.start);
-  const ratingName = t().ratings;
-  const text = t().events;
-  let reached = -Infinity;
-  return (
-    <ol className="story">
-      {ordered.map((item) => {
-        const gap = reached > -Infinity ? item.start - reached : 0;
-        reached = Math.max(reached, item.end);
-        const free = gap >= 30 * 60_000 && <div className="story-gap">{t().analytics.free(compactDuration(gap))}</div>;
-        if (item.event) {
-          const e = item.event;
-          return (
-            <li key={eventKey(e)} className="story-item">
-              {free}
-              <div className="story-row event" style={{ "--event": e.color } as CSSProperties}>
-                <span className="story-time">{clockTime(e.start)}</span>
-                <span className="story-dot" aria-hidden="true" />
-                <div className="story-card story-event">
-                  <button className="story-event-open" onClick={() => onEvent(e)}>
-                    <span className="story-top">
-                      <span className="story-title">{e.title}</span>
-                      <span className="story-len phone-only">{compactDuration(e.end - e.start)}</span>
-                    </span>
-                    <span className="story-meta">
-                      <span className="story-cal">
-                        <CalendarIcon />
-                        {text.onCalendar} · {timeRange(e.start, e.end)}
-                      </span>
-                    </span>
-                  </button>
-                  <span className="story-event-side">
-                    <span className="story-len desk-only">{compactDuration(e.end - e.start)}</span>
-                    {countable(e, now) && (
-                      <button className="chip-button story-count" onClick={() => onCount(e)}>
-                        {text.count}
-                      </button>
-                    )}
-                  </span>
-                </div>
-              </div>
-            </li>
-          );
-        }
-        const s = item.session!;
-        const c = s.categoryId !== null ? byId.get(s.categoryId) : undefined;
-        const isBreak = s.kind === "break";
-        return (
-          <li key={s.id} className="story-item">
-            {free}
-            <div className={isBreak ? "story-row break" : "story-row"}>
-              <span className="story-time">{clockTime(s.startedAt)}</span>
-              <span className="story-dot" style={{ background: colorOf(s) }} aria-hidden="true" />
-              {isBreak ? (
-                <button className="story-break" onClick={() => onOpen(s)}>
-                  <CoffeeIcon />
-                  {t().break} · {compactDuration(s.focusedMs)}
-                </button>
-              ) : (
-                <button className="story-card" onClick={() => onOpen(s)}>
-                  <span className="story-top">
-                    <span className="story-title">{s.intention || c?.name || t().focus}</span>
-                    <span className="story-len">{compactDuration(s.focusedMs)}</span>
-                  </span>
-                  <span className="story-meta">
-                    {c && (
-                      <span className="story-tag" style={{ background: soft(c.color) }}>
-                        {c.name}
-                      </span>
-                    )}
-                    {isNextTask(s, sessions) && (
-                      <span className="next-tag" title={t().analytics.nextTaskTitle}>
-                        ↳ {t().analytics.nextTaskTag}
-                      </span>
-                    )}
-                    {s.fromEvent && (
-                      <span className="story-from" title={text.madeFrom} aria-label={text.madeFrom}>
-                        <CalendarIcon />
-                      </span>
-                    )}
-                    {timeRange(s.startedAt, s.endedAt)}
-                    {s.rating > 0 && (
-                      <>
-                        {" · "}
-                        {ratingName[s.rating]}
-                        <RatingFace value={s.rating} size={18} />
-                      </>
-                    )}
-                  </span>
-                  {s.reflection && <span className="story-note">{s.reflection}</span>}
-                </button>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
 
 /** Saves the day as a CSV or copies a short summary, each saying so for a moment. */
 function DayExport({ day, sessions, categories }: { day: number; sessions: SessionRecord[]; categories: Category[] }) {
@@ -247,7 +78,7 @@ function DayExport({ day, sessions, categories }: { day: number; sessions: Sessi
 }
 
 /** A small Copy button that says Copied for a moment. */
-function CopyButton({ title, text }: { title: string; text(): string }) {
+export function CopyButton({ title, text }: { title: string; text(): string }) {
   const words = t().report;
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -257,7 +88,7 @@ function CopyButton({ title, text }: { title: string; text(): string }) {
   }, [copied]);
   return (
     <button
-      className="export-button small"
+      className="export-button"
       title={title}
       aria-label={title}
       onClick={async () => {
@@ -271,146 +102,209 @@ function CopyButton({ title, text }: { title: string; text(): string }) {
   );
 }
 
-export function DayAnalytics({ day, sessions, week, stats, categories, now, dailyGoal, events, onDay, onOpen, onEvent, onCountEvent, onAdd }: Props) {
+/** The day: everything that happened from top to bottom, and where the time went. */
+export function DayAnalytics({ day, now, sessions, listed, total, events, categories, byId, filter, picked, onPick, onOpen, onEvent, onCountEvent, onAdd, children }: Props) {
+  const [notesOnly, setNotesOnly] = useState(false);
   const text = t().analytics;
-  const byId = new Map(categories.map((c) => [c.id, c]));
-  const colorOf = (s: SessionRecord) =>
-    s.kind === "break" ? "var(--matcha)" : soft((s.categoryId !== null && byId.get(s.categoryId)?.color) || "#f4a988");
-  const focus = sessions.filter((s) => s.kind === "focus");
-  const rated = stats.ratings.focused + stats.ratings.neutral + stats.ratings.distracted;
-  const pct = (n: number) => `${rated ? (n / rated) * 100 : 0}%`;
+  const today = startOfDay(now);
+  const filtered = filter !== "all";
+  const story = dayStory(sessions, eventsOn(day, events), day === today ? now : null, filtered);
+  const marked = notesOnly ? listed.filter((s) => s.reflection) : listed;
+  const noNotes = notesOnly && !sessions.some((s) => s.reflection);
+  const nothing = filtered ? text.noneInCategory(filter === null ? null : categoryLook(filter, byId).name) : text.nothingOnDay;
+  const onePicked = picked.session !== undefined || picked.task !== undefined;
+  const lit = (s: SessionRecord) => (picked.session !== undefined ? s.id === picked.session : marked.includes(s));
 
-  // The week's average, over the days up to this one that had any focus.
-  const weekDaysSoFar = weekDays(day).filter((d) => d <= Math.min(day, startOfDay(now)));
-  const weekFocus = focusOf(week.filter((s) => startOfDay(s.startedAt) <= day));
-  const weekAvg = weekFocus / Math.max(1, weekDaysSoFar.length);
-  const ordered = [...sessions].sort((a, b) => a.startedAt - b.startedAt);
-  // A session with several tasks is one stretch.
-  const longest = Math.max(0, ...joinParts(focus).map((s) => s.focusedMs));
-  const all = stats.totalFocus + stats.totalBreak;
+  const focus = sessions.filter((s) => s.kind === "focus");
+  const breaks = sessions.filter((s) => s.kind === "break");
+  const between = story.filter((r) => r.kind === "free").filter((r) => sessions.some((s) => s.startedAt < r.start) && sessions.some((s) => s.startedAt >= r.end));
+  const time = (ms: number) => (ms > 0 ? shortDuration(ms) : "–");
+  const rhythm = sessions.length > 0 && [
+    [text.started, clockTime(Math.min(...sessions.map((s) => s.startedAt)))],
+    ...(day === today ? [] : [[text.ended, clockTime(Math.max(...sessions.map((s) => s.endedAt)))]]),
+    // A session with several tasks is one stretch.
+    [text.longest, time(Math.max(0, ...joinParts(focus).map((s) => s.focusedMs)))],
+    ...(filtered ? [] : [[text.freeBetween, time(between.reduce((a, r) => a + r.end - r.start, 0))], [text.breaks, time(sum(breaks))]]),
+  ];
+
+  const keyOf = (x: InStory) => ("event" in x ? eventKey(x.event) : x.session.id);
+
+  /** What hangs on the string, and its card. */
+  const thing = (x: InStory) => {
+    if ("event" in x) {
+      const e = x.event;
+      return (
+        <>
+          <span className="event-bead" aria-hidden="true" />
+          <div className="story-event">
+            <button className="entry-pick" onClick={() => onEvent(e)}>
+              <span className="entry-top">
+                <span className="entry-title">{e.title}</span>
+                <span className="entry-len">{shortDuration(e.end - e.start)}</span>
+              </span>
+              <span className="entry-when">
+                <CalendarIcon />
+                {t().events.onCalendar} · {timeRange(e.start, e.end)}
+              </span>
+            </button>
+            {countable(e, now) && (
+              <button className="chip-button" onClick={() => onCountEvent(e)}>
+                {t().events.count}
+              </button>
+            )}
+          </div>
+        </>
+      );
+    }
+    const s = x.session;
+    const on = s.id === picked.session;
+    const pick = () => onPick(on ? {} : { session: s.id });
+    if (s.kind === "break") {
+      return (
+        <>
+          <span className="story-cup" aria-hidden="true">
+            <span className="string pause">
+              <span className={lit(s) ? "bead cat" : "bead cat dim"}>
+                <CoffeeIcon />
+              </span>
+            </span>
+          </span>
+          <div className={lit(s) ? "story-break" : "story-break muted"}>
+            <button aria-pressed={on} onClick={pick}>
+              <strong>{t().break}</strong>
+              {s.live === "running" && <LiveDot />}
+              <span className="muted">{timesOf(s)}</span>
+              <span className="entry-len">{shortDuration(s.focusedMs)}</span>
+            </button>
+            {on && !s.live && (
+              <button className="chip-button" onClick={() => onOpen(s)}>
+                {text.editSession}
+              </button>
+            )}
+          </div>
+        </>
+      );
+    }
+    return (
+      <>
+        <span className="story-string" aria-hidden="true">
+          <Beads beads={beadsOf(s.focusedMs / MIN, 15)} full={15} color={categoryLook(s.categoryId, byId).color} dim={!lit(s)} />
+        </span>
+        <Entry session={s} byId={byId} picked={on} dim={!lit(s)} onPick={pick} onOpen={onOpen}>
+          {s.fromEvent && (
+            <span className="entry-from" title={t().events.madeFrom} role="img" aria-label={t().events.madeFrom}>
+              <CalendarIcon />
+            </span>
+          )}
+        </Entry>
+      </>
+    );
+  };
+
+  const row = (r: StoryRow) => {
+    if (r.kind === "now") {
+      return (
+        <li key="now" className="story-row story-now" aria-current="time">
+          <span className="story-time">{clockTime(now)}</span>
+        </li>
+      );
+    }
+    if (r.kind === "free") {
+      return (
+        <li key={`free ${r.start}`} className="story-row">
+          <span className="story-free">{text.free(shortDuration(r.end - r.start))}</span>
+        </li>
+      );
+    }
+    const { things, lanes } = r;
+    // Side by side, each start opens a line of the grid at least as tall as the minutes to the next one.
+    const starts = [...new Set(things.map((x) => x.start))];
+    const lines = starts.slice(1).map((s, i) => `minmax(${(s - starts[i]) / MIN}px, auto)`);
+    return (
+      <li key={keyOf(things[0])} className="story-row">
+        <span className="story-time">{clockTime(things[0].start)}</span>
+        <div className="story-room" style={{ "--lanes": lanes } as CSSProperties}>
+          <div className="story-things" style={{ gridTemplateRows: [...lines, "auto"].join(" ") }}>
+            {things.map((x) => {
+              const after = starts.findIndex((s) => s > x.start && s >= x.end - MIN);
+              const style = {
+                "--lane": x.lane,
+                "--min": "session" in x ? x.session.focusedMs / MIN : 0,
+                "--event": "event" in x ? x.event.color : undefined,
+                gridColumn: x.lane + 1,
+                alignSelf: x.lane > 0 ? "start" : undefined,
+                gridRow: `${starts.indexOf(x.start) + 1} / ${after === -1 ? starts.length + 1 : after + 1}`,
+              } as CSSProperties;
+              const framed = onePicked && "session" in x && lit(x.session);
+              const faded = "event" in x && (onePicked || notesOnly);
+              return (
+                <Fragment key={keyOf(x)}>
+                  {x.lane > 0 && things.find((o) => o.lane === x.lane) === x && (
+                    <span className="story-beside" style={{ "--lane": x.lane } as CSSProperties}>
+                      {text.atTheSameTime}
+                    </span>
+                  )}
+                  <div className={`story-item${framed ? " framed" : ""}${faded ? " faded" : ""}`} style={style}>
+                    {thing(x)}
+                  </div>
+                </Fragment>
+              );
+            })}
+          </div>
+        </div>
+      </li>
+    );
+  };
 
   return (
     <>
-      <div className="phone-only">
-        <WeekStrip day={day} week={week} now={now} onDay={onDay} />
-      </div>
-
-      <div className="tiles">
-        <div className="tile apricot">
-          <div>
-            <div className="eyebrow">{text.focused}</div>
-            <div className="tile-value">{compactDuration(stats.totalFocus)}</div>
-            <div className="tile-sub">{text.weekAverage(compactDuration(weekAvg))}</div>
-          </div>
-          <div className="tile-goal">
-            <GoalSprouts done={countSessions(focus)} goal={dailyGoal} />
-          </div>
-        </div>
-        <div className="tile">
-          <div className="eyebrow muted">{text.howItFelt}</div>
-          <div className="felt-faces" aria-label={text.feltCounts(stats.ratings.focused, stats.ratings.neutral, stats.ratings.distracted)}>
-            {firstParts(focus)
-              .filter((s) => s.rating > 0)
-              .sort((a, b) => a.startedAt - b.startedAt)
-              .map((s) => (
-                <RatingFace key={s.id} value={s.rating} size={30} />
-              ))}
-          </div>
-          <div className="felt-bar" aria-hidden="true">
-            <span className="r3" style={{ width: pct(stats.ratings.focused) }} />
-            <span className="r2" style={{ width: pct(stats.ratings.neutral) }} />
-            <span className="r1" style={{ width: pct(stats.ratings.distracted) }} />
-          </div>
-          <div className="tile-sub">
-            {text.feltCounts(stats.ratings.focused, stats.ratings.neutral, stats.ratings.distracted)}
-          </div>
-        </div>
-        <div className="tile matcha">
-          <div className="eyebrow">{text.rhythm}</div>
-          <div className="tile-value">
-            {ordered.length ? timeSpan(ordered[0].startedAt, ordered[ordered.length - 1].endedAt) : "–"}
-          </div>
-          <div className="tile-sub">
-            {text.longest(compactDuration(longest))} · {text.breaksTotal(compactDuration(stats.totalBreak))}
-          </div>
-        </div>
-      </div>
-
-      <div className="analytics-row top-row">
-        <section className="card story-card-wrap" aria-label={text.yourDay}>
+      <div className="went-row">
+        <section className="card day-card" aria-label={text.yourDay}>
           <div className="card-head">
-            <h2>{text.yourDay}</h2>
-            <DayExport day={day} sessions={sessions} categories={categories} />
-            <button className="add-button" aria-label={text.addSession} title={text.addSession} onClick={onAdd}>
-              <PlusIcon />
-            </button>
+            <h2>
+              {text.yourDay}
+              {total > 0 && <span className="muted small strong">{marked.length === total ? total : text.nOf(marked.length, total)}</span>}
+            </h2>
+            <div className="list-tools">
+              {onePicked && (
+                <button className="chip-button clear-pick" onClick={() => onPick({})}>
+                  {text.showWholeDay}
+                </button>
+              )}
+              <DayExport day={day} sessions={sessions.filter((s) => !s.live)} categories={categories} />
+              <button className="chip-button" aria-pressed={notesOnly} onClick={() => setNotesOnly(!notesOnly)}>
+                {text.notesOnly}
+              </button>
+              <button className="add-button" aria-label={text.addSession} title={text.addSession} onClick={onAdd}>
+                <PlusIcon />
+              </button>
+            </div>
           </div>
-          {sessions.length === 0 && !events.some((e) => !e.allDay) ? (
+          {noNotes || story.length === 0 ? (
             <div className="entries-empty">
               <Pip mood="asleep" size={72} />
-              <p>{text.noSessions}</p>
+              <p>{noNotes ? text.noNotesOnDay : day > today ? text.dayToCome : nothing}</p>
             </div>
           ) : (
-            <div className="story-scroll">
-              <DayStory sessions={sessions} events={events} now={now} colorOf={colorOf} byId={byId} onOpen={onOpen} onEvent={onEvent} onCount={onCountEvent} />
-            </div>
+            <ol className="story">{story.map(row)}</ol>
           )}
+          {sessions.length > 0 && !noNotes && <p className="day-legend">{text.beadLegendDay}</p>}
         </section>
-
         <div className="day-side">
-          <div className="desk-only">
-            <WeekList day={day} week={week} onDay={onDay} />
-          </div>
-          <section className="card went-card" aria-label={text.whereTimeWent}>
-            <div className="card-head">
-              <h2>{text.whereTimeWent}</h2>
-            </div>
-            {stats.categories.length > 0 && (
-              <div className="went-bar" aria-hidden="true">
-                {stats.categories.map((c) => (
-                  <span
-                    key={c.key}
-                    style={{ flex: c.ms / all, background: c.key === "break" ? "var(--matcha)" : soft(c.color) }}
-                  />
+          {children}
+          {rhythm && (
+            <section className="card rhythm" aria-label={text.rhythm}>
+              <h2>{text.rhythm}</h2>
+              <dl>
+                {rhythm.map(([name, value]) => (
+                  <div key={name}>
+                    <dt>{name}</dt>
+                    <dd>{value}</dd>
+                  </div>
                 ))}
-              </div>
-            )}
-            <ul className="went-list">
-              {stats.categories.map((c) => (
-                <li key={c.key}>
-                  <span className="row-name">
-                    {c.key === "break" ? <CoffeeIcon /> : <span className="dot" style={{ background: soft(c.color) }} />}
-                    {c.name}
-                  </span>
-                  <span className="muted">{Math.round(c.ratio * 100)}%</span>
-                  <strong>{compactDuration(c.ms)}</strong>
-                </li>
-              ))}
-            </ul>
-            {stats.intentions.length > 0 && (
-              <>
-                <div className="went-sub-row">
-                  <h3 className="went-sub">{text.byIntention}</h3>
-                  <CopyButton title={text.copyTasks} text={() => tasksSummary(day, stats.intentions, stats.totalFocus)} />
-                </div>
-                <ul className="went-list">
-                  {stats.intentions.map((i) => (
-                    <li key={i.name}>
-                      <span className="row-name">
-                        <span className="dot" style={{ background: soft(i.color) }} />
-                        {i.name}
-                      </span>
-                      <span className="muted">×{i.sessions}</span>
-                      <strong>{compactDuration(i.ms)}</strong>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            <div className="went-pip">
-              <Pip mood={stats.totalFocus > 0 ? "cheer" : "asleep"} size={64} />
-            </div>
-          </section>
+              </dl>
+            </section>
+          )}
         </div>
       </div>
     </>

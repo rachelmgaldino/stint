@@ -30,6 +30,8 @@ export type SessionRecord = {
    * and the calendar can put the session back together. Null otherwise.
    */
   partOf?: number | null;
+  /** Only in Analytics, on what isn't saved yet: a task ended with Next task, or the one still running. */
+  live?: "ended" | "running";
 };
 
 /** A Google Calendar event, with the calendar it is in. */

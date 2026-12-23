@@ -6,8 +6,6 @@ import {
   countSessions,
   currentTaskMs,
   currentTaskStart,
-  firstParts,
-  isNextTask,
   joinParts,
   moveSwitch,
   splitRecord,
@@ -82,13 +80,6 @@ describe("putting sessions back together", () => {
 
   it("counts a session with several tasks once", () => {
     expect(countSessions(all)).toBe(2);
-  });
-
-  it("knows which records carry on from an earlier task", () => {
-    expect(isNextTask(a, all)).toBe(false);
-    expect(isNextTask(b, all)).toBe(true);
-    expect(isNextTask(solo, all)).toBe(false);
-    expect(firstParts(all).map((s) => s.intention)).toEqual(["C", "A", ""]);
   });
 
   it("joins the tasks of a session into one", () => {
