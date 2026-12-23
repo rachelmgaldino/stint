@@ -10,7 +10,7 @@ import { Pip, RatingFace } from "./Pip";
 const PHONE_LIMIT = 5;
 
 type Props = {
-  /** The sessions and breaks that the filter and the picked task leave. */
+  /** The sessions and breaks that the filter and the picked task leave, newest first. */
   sessions: SessionRecord[];
   /** How many the period has in all. */
   total: number;
@@ -30,7 +30,7 @@ export function SessionList({ sessions, total, byId, picked, onPick, onOpen, onA
   // On a phone the list runs inside the page, so it shows a few and a button for the rest.
   const phone = typeof matchMedia === "function" && matchMedia("(max-width: 640px)").matches;
 
-  const listed = sessions.filter((s) => !notesOnly || s.reflection).sort((a, b) => b.startedAt - a.startedAt);
+  const listed = sessions.filter((s) => !notesOnly || s.reflection);
   const clamped = phone && !showAll && listed.length > PHONE_LIMIT;
   const days = groupBy(clamped ? listed.slice(0, PHONE_LIMIT) : listed, (s) => startOfDay(s.startedAt));
 

@@ -57,6 +57,9 @@ export function nextRange(r: Range, now?: number): Range {
 /** The category Analytics is narrowed to: its id, null for focus without one, or "all". */
 export type Filter = number | null | "all";
 
+/** What is lit up: a task by its key, a session by its id. A session picked inside a picked task lights up alone. */
+export type Picked = { task?: string; session?: number };
+
 export type TaskRow = { key: string; name: string; ms: number; sessions: number; days: number };
 
 export type CategoryRow = {

@@ -320,6 +320,7 @@ describe("computeStats", () => {
     const o = computeStats(range, [session("focus", at(9, 0), 60), session("focus", at(9, 30), 60)], [], cats, at(21, 0));
     expect(o.totalFocus).toBe(90 * MIN);
     expect(o.twice).toBe(30 * MIN);
+    expect(o.average).toBe(90 * MIN);
   });
 
   it("has no change for a category that is new in this period", () => {

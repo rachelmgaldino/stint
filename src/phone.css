@@ -548,40 +548,52 @@
     gap: 8px;
   }
 
-  .when-days {
-    gap: 4px;
+  .board-row {
+    display: block;
+    padding: 2px 0 8px;
+    border-top: 1px solid var(--track);
   }
 
-  .when-head {
-    font-size: 10px;
-    white-space: normal;
-    line-height: 1.1;
-    height: 28px;
+  .board-head {
+    padding: 0 0 4px;
+    border: 0;
   }
 
-  .when-col {
-    height: 220px;
-    border-radius: 12px;
+  .board-hours {
+    margin-top: 6px;
   }
 
-  .when-block,
-  .when-event {
-    left: calc(2px + (100% - 4px) * var(--lane, 0) / var(--lanes, 1));
-    width: calc((100% - 4px) / var(--lanes, 1) - (var(--lanes, 1) - 1) * 1px);
-    border-radius: 6px;
+  .day-open {
+    width: calc(100% + 16px);
+    min-height: 44px;
+    margin: 0 -8px -10px;
+    padding: 0 8px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 15px;
   }
 
-  .when-event {
-    padding: 0;
+  .day-open strong {
+    font-size: 19px;
+  }
+
+  .day-open strong.best {
+    margin: 0 -10px 0 0;
+  }
+
+  .empty-half {
+    width: 4px;
+    height: 4px;
+  }
+
+  .run::before {
+    inset: -16px -2px;
+  }
+
+  .run-event {
     border-width: 1.5px;
-  }
-
-  .when-block {
-    border-width: 1px;
-  }
-
-  .when-event span {
-    display: none;
   }
 
   .story-event {
@@ -593,41 +605,12 @@
     align-self: flex-start;
   }
 
-  .when-total {
-    font-size: 10px;
-  }
-
   .entries {
     flex: none;
     height: auto;
     min-height: 0;
+    padding-right: 0;
     overflow: visible;
-  }
-
-  .t-long {
-    display: none;
-  }
-
-  .t-short {
-    display: inline;
-  }
-
-  .when-head {
-    font-size: 11px;
-    height: 24px;
-  }
-
-  .when-total.best {
-    padding: 1px 2px;
-  }
-
-  .when-goal {
-    gap: 2px;
-  }
-
-  .when-goal span {
-    width: 5px;
-    height: 5px;
   }
 
   .week-strip {

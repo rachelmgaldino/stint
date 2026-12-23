@@ -50,7 +50,10 @@
   --rose: #e58fa9;
   /* Analytics: the frame around what is picked, and the thin outline that keeps pale beads visible on a light card. */
   --pick: var(--text);
+  --now-line: var(--apricot-lip);
   --bead-line: 1px;
+  --best-bg: var(--lemon);
+  --best-text: var(--on-pastel);
   --heading: "Bricolage Grotesque Variable", "Segoe UI", system-ui, sans-serif;
   --body: "Figtree Variable", "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
@@ -85,7 +88,10 @@
     --bar-edge: #3a3456;
     --bar-shadow: rgb(8 6 18 / 0.5);
     --pick: var(--lemon);
+    --now-line: var(--apricot);
     --bead-line: 0px;
+    --best-bg: none;
+    --best-text: var(--lemon);
     color-scheme: dark;
   }
 }
@@ -119,7 +125,10 @@
   --bar-edge: #3a3456;
   --bar-shadow: rgb(8 6 18 / 0.5);
   --pick: var(--lemon);
+  --now-line: var(--apricot);
   --bead-line: 0px;
+  --best-bg: none;
+  --best-text: var(--lemon);
   color-scheme: dark;
 }
 
@@ -2097,14 +2106,14 @@ button.ribbon-seg:hover {
 /* Anything filled with a category's color. `dim` steps back while something else is lit up. */
 .cat {
   --fill: var(--cat);
-  --edge: 55%;
+  --rim: color-mix(in oklab, var(--fill) 55%, var(--text));
   background: var(--fill);
-  box-shadow: inset 0 0 0 var(--bead-line) color-mix(in oklab, var(--fill) var(--edge), var(--text));
+  box-shadow: inset 0 0 0 var(--bead-line) var(--rim);
 }
 
 .cat.dim {
-  --fill: color-mix(in srgb, var(--cat) 20%, var(--surface));
-  --edge: 88%;
+  --fill: color-mix(in srgb, var(--cat) var(--left, 20%), var(--surface));
+  --rim: color-mix(in oklab, var(--fill) 88%, var(--text));
 }
 
 /* A small line beside a card's title. */
@@ -2131,127 +2140,432 @@ button.ribbon-seg:hover {
   gap: 12px;
 }
 
-.when-chart {
+/* The week's board: a row per day. */
+.board {
   display: flex;
-  gap: 10px;
-}
-
-.when-hours {
-  position: relative;
-  width: 20px;
-  margin: 30px 0 26px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
+  flex-direction: column;
+  gap: 2px;
   font-variant-numeric: tabular-nums;
 }
 
-.when-hours span {
-  position: absolute;
-  transform: translateY(-50%);
-}
-
-.when-days {
-  flex: 1;
+.board-row {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: 164px minmax(0, 1fr);
+  align-items: start;
 }
 
-.when-day {
+.board-head {
+  padding-bottom: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.board-hours {
+  position: relative;
+  height: 18px;
+  font-weight: 700;
+}
+
+.board-hours span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.day-open {
+  justify-self: start;
+  margin: 13px 0 0 -10px;
+  padding: 3px 10px;
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.when-head {
-  height: 24px;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--muted);
+  align-items: flex-start;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 19px;
   white-space: nowrap;
+  color: var(--muted);
 }
 
-.when-head.today {
-  color: var(--text);
+.day-open:hover {
   background: var(--soft);
 }
 
-.when-head.selected {
-  background: var(--ink);
-  color: var(--on-ink);
-}
-
-.when-col {
-  position: relative;
-  height: 300px;
-  border-radius: 16px;
-  background: var(--soft);
-}
-
-/* A done session: tinted with its category and outlined solid, where a planned event is dashed. */
-.when-block {
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  border: 1.5px solid var(--cat);
-  background: color-mix(in srgb, var(--cat) 30%, var(--soft));
-  border-radius: 8px;
-}
-
-.when-block:hover {
-  background: color-mix(in srgb, var(--cat) 45%, var(--soft));
-}
-
-/* Sessions and calendar events share a column; overlapping ones sit side by side. */
-.when-block,
-.when-event {
-  left: calc(4px + (100% - 8px) * var(--lane, 0) / var(--lanes, 1));
-  right: auto;
-  width: calc((100% - 8px) / var(--lanes, 1) - (var(--lanes, 1) - 1) * 2px);
-}
-
-/* Calendar events: a dashed edge and a wash of the calendar's colour, so they read as plans, not focus. */
-.when-event {
-  position: absolute;
-  z-index: 1;
-  border-radius: 10px;
-  border: 2px dashed var(--event, var(--peri-lip));
-  background: color-mix(in srgb, var(--event, var(--peri)) 22%, var(--surface));
+.day-open.today {
   color: var(--text);
-  padding: 0 6px;
-  overflow: hidden;
-  container-type: size;
-  text-align: left;
 }
 
-.when-event:hover {
-  background: color-mix(in srgb, var(--event, var(--peri)) 40%, var(--surface));
+.day-open strong,
+.foot-average strong {
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
-.when-event span {
-  display: block;
-  margin-top: 2px;
+.day-open strong:not(.muted) {
+  color: var(--text);
+}
+
+.day-open strong.best {
+  margin-left: -10px;
+  padding: 0 10px;
+  border-radius: 99px;
+  background: var(--best-bg);
+  color: var(--best-text);
+}
+
+.today-tag {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--apricot);
+  color: var(--on-pastel);
   font-size: 11px;
   font-weight: 800;
-  line-height: 1.2;
+}
+
+.board-day {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* Everything here is sized by --slot, the width of half an hour, so it shrinks with the window and with a longer day. */
+.strings {
+  --slot: calc(100cqw / var(--slots));
+  position: relative;
+  height: calc(var(--slot) * (1.064 * var(--lanes) - 0.06) + var(--room));
+}
+
+.hour-line,
+.empty-half,
+.board-now {
+  position: absolute;
+  pointer-events: none;
+}
+
+.hour-line {
+  top: 20px;
+  width: 1px;
+  height: calc(var(--slot) * 0.98);
+  background: var(--track);
+}
+
+.empty-half {
+  top: calc(20px + var(--slot) * 0.49);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--seed);
+  transform: translate(-50%, -50%);
+}
+
+.board-now {
+  top: 12px;
+  width: 3px;
+  height: calc(var(--slot) * 0.98 + 16px);
+  border-radius: 2px;
+  background: var(--now-line);
+  transform: translateX(-1px);
+}
+
+/* One task, break or calendar event on a string. */
+.run {
+  position: absolute;
+  z-index: 1;
+  top: calc(20px + var(--lane) * 1.064 * var(--slot));
+  height: calc(var(--slot) * 0.98);
+}
+
+.run.small {
+  z-index: 2;
+}
+
+.run:hover,
+.run:focus-visible {
+  z-index: 9;
+}
+
+/* Short ones are easier to hit than to see. */
+.run::before {
+  content: "";
+  position: absolute;
+  inset: 0 -7px;
+}
+
+.run-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(18px, 100% + 5px);
+  height: max(18px, var(--slot) * (0.86 * var(--bead) + 0.24));
+  border: 2px solid var(--pick);
+  border-radius: 99px;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+}
+
+.run:hover .run-ring,
+.run:focus-visible .run-ring,
+.run[aria-pressed="true"] .run-ring {
+  opacity: 1;
+}
+
+.string {
+  position: absolute;
+  inset: 0 1.5px;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+}
+
+.bead-room {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.bead {
+  position: relative;
+  flex: none;
+  width: max(6px, var(--slot) * 0.86 * var(--bead));
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+/* The line between the beads: its edge lies under them and its fill over their outlines, so one outline runs around the whole string. */
+.join {
+  position: absolute;
+  height: calc(var(--slot) * 0.224);
+  background: var(--rim);
+  box-shadow: none;
+}
+
+.join::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: var(--bead-line);
+  border-radius: inherit;
+  background: var(--fill);
+}
+
+.pause {
+  --cat: var(--matcha);
+  --left: 28%;
+  justify-content: center;
+}
+
+.pause .join {
+  left: 5px;
+  right: 5px;
+  border-radius: 99px;
+}
+
+.pause .bead {
+  display: grid;
+  place-items: center;
+  color: var(--on-pastel);
+}
+
+.pause svg {
+  position: relative;
+  z-index: 2;
+  width: 62%;
+  height: 62%;
+}
+
+.run-event {
+  height: calc(var(--slot) * 0.86);
+  margin-top: calc(var(--slot) * 0.06);
+  padding: 0 3px;
+  border: 2px dashed var(--event);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--event) 20%, var(--surface));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.run-event.faded {
+  opacity: 0.4;
+}
+
+.run-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The clock times of what is picked: over the first string, under the others. */
+.run-time {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--pick);
+}
+
+.run-time.first {
+  left: 0;
+  transform: none;
+}
+
+.run-time.last {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.run.low .run-time {
+  top: calc(100% + 3px);
+}
+
+/* No room for words on a small board: the times are in the list below. */
+@container (max-width: 640px) {
+  .run-name,
+  .run-time {
+    display: none;
+  }
+}
+
+.run-tip {
+  display: none;
+  position: absolute;
+  top: -32px;
+  left: -10px;
+  max-width: 480px;
+  padding: 5px 11px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: var(--on-ink);
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.run-tip strong {
+  font-weight: 800;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-@container (max-height: 16px) {
-  .when-event span {
-    display: none;
+.run-tip span {
+  flex: none;
+}
+
+.run.late .run-tip {
+  left: auto;
+  right: -10px;
+}
+
+.run.low .run-tip {
+  top: calc(100% + 6px);
+}
+
+/* A phone has no hover, and a tap would leave the label open. */
+@media (min-width: 641px) {
+  .run:hover .run-tip,
+  .run:focus-visible .run-tip {
+    display: flex;
   }
+
+  .run:hover .run-time,
+  .run:focus-visible .run-time {
+    visibility: hidden;
+  }
+}
+
+.board-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--track);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.foot-average {
+  flex: none;
+  width: 164px;
+  display: flex;
+  flex-direction: column;
+  font-weight: 700;
+  line-height: 19px;
+}
+
+.foot-average strong {
+  color: var(--text);
+}
+
+.foot-note {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 46px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
+.foot-note strong {
+  font-weight: 800;
+  color: var(--text);
+}
+
+.foot-lit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  line-height: 22px;
+}
+
+.foot-lit .dot {
+  width: 14px;
+  height: 14px;
+}
+
+.foot-lit span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.foot-clear {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 15px;
+  background: var(--soft);
+  color: var(--text);
+  font-weight: 800;
+}
+
+.foot-clear:hover {
+  background: var(--sunken);
 }
 
 .count-events {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  height: 36px;
   font-weight: 800;
 }
 
@@ -2360,13 +2674,6 @@ button.ribbon-seg:hover {
 .count-len {
   font-weight: 800;
   white-space: nowrap;
-}
-
-.when-total {
-  font-size: 12px;
-  font-weight: 800;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 .went-row {
@@ -2612,6 +2919,11 @@ select.select-pill {
   gap: 3px;
   text-align: left;
   font-weight: 500;
+}
+
+/* Inside the card, as the list would cut its left side. */
+.entries .entry-pick:focus-visible {
+  outline-offset: -3px;
 }
 
 .entry .chip-button {
@@ -3823,38 +4135,6 @@ select.select-pill {
   margin-top: auto;
   display: flex;
   justify-content: flex-end;
-}
-
-/* Week chart: the best day gets a tag, each column a dot per session of the goal. */
-
-.when-total.best {
-  align-self: center;
-  padding: 1px 10px;
-  border-radius: 999px;
-  background: var(--lemon);
-  color: var(--on-pastel);
-}
-
-.when-goal {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-
-.when-goal span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--seed);
-}
-
-.when-goal span.on {
-  background: var(--matcha-lip);
-}
-
-.t-short {
-  display: none;
 }
 
 .show-all {
