@@ -12,7 +12,7 @@ import {
 } from "./store";
 import * as T from "./timer";
 import { addDays, clockTime, startOfDay, startOfWeek } from "./dates";
-import { previousRange, rangeFor, type Range } from "./analytics";
+import { previousRange, rangeFor, switchRange, type Range } from "./analytics";
 import { TimerPane, upClock } from "./components/TimerPane";
 import { TodayRibbon, type LiveBlock } from "./components/TodayRibbon";
 import { SideTracker } from "./components/SideTracker";
@@ -249,9 +249,12 @@ export default function App() {
     [google, settings.calendar.showEvents, settings.calendar.hidden, settings.language],
   );
 
-  // The day on the Today ribbon, and the day or week open in Analytics.
+  // A day open in Analytics shows its week too, and compares with the week before.
+  const around = useMemo(() => (range.kind === "day" ? switchRange(range, "week") : range), [range]);
+
+  // The day on the Today ribbon, and the week open in Analytics.
   useEvents(fetchEvents, day, addDays(day, 1), setEvents);
-  useEvents(fetchEvents, range.from, range.to, setRangeEvents, range.kind === "month");
+  useEvents(fetchEvents, around.from, around.to, setRangeEvents, range.kind === "month");
 
   // Changes at midnight, so the lists below reload even while Stint sits in the tray.
   const todayStart = startOfDay(now);
@@ -259,7 +262,7 @@ export default function App() {
     if (!store) return;
     const from = startOfWeek(day);
     const t = todayStart;
-    const prev = previousRange(range);
+    const prev = previousRange(around);
     const rangeWeek = startOfWeek(range.from);
     const [w, td, rs, ps, rw, h] = await Promise.all([
       store.sessionsBetween(from, addDays(from, 7)),
@@ -273,7 +276,7 @@ export default function App() {
     setWeek(w);
     setToday(td);
     setRangeData({ sessions: rs, previous: ps, week: rw });
-  }, [store, day, range, todayStart]);
+  }, [store, day, range, around, todayStart]);
 
   useEffect(() => {
     refresh();
@@ -963,7 +966,6 @@ export default function App() {
           week={rangeData.week}
           categories={allCategories}
           now={now}
-          dailyGoal={settings.dailyGoal}
           events={unconverted(rangeEvents, rangeData.week)}
           onRange={setRange}
           onOpen={setEditing}

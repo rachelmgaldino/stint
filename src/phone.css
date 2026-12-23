@@ -490,36 +490,6 @@
     border-radius: 14px;
   }
 
-  /* Summary cards swipe sideways. */
-  .tiles {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    margin: 0 -14px;
-    padding: 0 14px;
-    gap: 10px;
-    scrollbar-width: none;
-  }
-
-  .tiles::-webkit-scrollbar {
-    display: none;
-  }
-
-  .tile {
-    flex: 0 0 82%;
-    scroll-snap-align: center;
-    min-height: 116px;
-  }
-
-  .tile-value {
-    font-size: 30px;
-  }
-
-  .analytics-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .period-sum {
     gap: 12px;
     padding: 0 2px 2px;
@@ -536,7 +506,9 @@
   }
 
   .when-card,
+  .day-card,
   .time-went,
+  .rhythm,
   .list-card {
     padding: 16px 14px;
     border-radius: 28px;
@@ -596,19 +568,19 @@
       gap: 0 7px;
     }
 
-    .month-day {
-      width: calc(100% + 6px);
-      margin: 0 -3px;
-      padding: 6px 3px 9px;
-    }
-
-    .month-top strong {
+    .day-top strong {
       font-size: 13px;
     }
 
     .month-picked {
       display: none;
     }
+  }
+
+  [data-narrower] .day-cell {
+    width: calc(100% + 6px);
+    margin: 0 -3px;
+    padding: 6px 3px 9px;
   }
 
   .run::before {
@@ -619,15 +591,6 @@
     border-width: 1.5px;
   }
 
-  .story-event {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .story-event-side {
-    align-self: flex-start;
-  }
-
   .entries {
     flex: none;
     height: auto;
@@ -636,26 +599,40 @@
     overflow: visible;
   }
 
-  .week-strip {
-    gap: 2px;
-    padding: 6px;
-    border-radius: 24px;
+  [data-narrower] .week-strip {
+    gap: 0 8px;
+    padding: 8px 11px;
   }
 
-  .strip-day {
-    padding: 6px 0 8px;
-    border-radius: 16px;
-    gap: 4px;
+  .week-strip .day-name {
+    font-size: 12px;
   }
 
-  .strip-name,
-  .strip-total {
-    font-size: 10px;
+  /* The cards have their times, so the strings go to the edge. */
+  .story-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .strip-bar {
-    height: 26px;
-    width: 10px;
+  .story-row:not(.story-now) .story-time {
+    display: none;
+  }
+
+  .story-now {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .story-item {
+    gap: 10px;
+  }
+
+  .story-free {
+    grid-column: 1;
+    padding-left: 50px;
+  }
+
+  .story-beside {
+    margin-left: calc(var(--lane) * 24px + 50px);
   }
 
   .phone-only {
@@ -663,39 +640,6 @@
   }
 
   .desk-only {
-    display: none;
-  }
-
-  .day-side {
-    flex: 0 0 auto;
-  }
-
-  .story-card-wrap,
-  .went-card {
-    flex: 0 0 auto;
-    padding: 16px 14px;
-    border-radius: 28px;
-  }
-
-  .story {
-    --story-time: 38px;
-    --story-dot: 12px;
-    --story-gap: 10px;
-  }
-
-  .story:lang(en) {
-    --story-time: 56px;
-  }
-
-  .story-time {
-    font-size: 11px;
-  }
-
-  .story-title {
-    font-size: 15px;
-  }
-
-  .went-pip {
     display: none;
   }
 

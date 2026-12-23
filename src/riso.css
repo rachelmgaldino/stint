@@ -127,8 +127,7 @@
 }
 
 /* Square-ish cards with a misregistered second ink behind them: pink by day, blue by night. */
-:root[data-look="riso"] .card,
-:root[data-look="riso"] .tile {
+:root[data-look="riso"] .card {
   border-radius: 8px;
   box-shadow: 6px 6px 0 rgb(255 111 168 / 0.55);
 }
@@ -155,8 +154,7 @@
 :root[data-look="riso"] .brand > span,
 :root[data-look="riso"] h1,
 :root[data-look="riso"] h2,
-:root[data-look="riso"] .dial-time,
-:root[data-look="riso"] .tile-value {
+:root[data-look="riso"] .dial-time {
   font-weight: 700;
   letter-spacing: -0.02em;
   text-shadow: 3px 2px 0 rgb(255 111 168 / 0.75);
@@ -177,27 +175,23 @@
 }
 
 :root[data-look="riso"][data-theme="dark"] .card,
-:root[data-look="riso"][data-theme="dark"] .tile,
 :root[data-look="riso"] .shell[data-mode="focus"] .card {
   box-shadow: 6px 6px 0 rgb(91 115 255 / 0.6);
 }
 :root[data-look="riso"][data-theme="dark"] .brand > span,
 :root[data-look="riso"][data-theme="dark"] h1,
 :root[data-look="riso"][data-theme="dark"] h2,
-:root[data-look="riso"][data-theme="dark"] .tile-value,
 :root[data-look="riso"][data-theme="dark"] .dial-time,
 :root[data-look="riso"] .shell[data-mode="focus"] .dial-time {
   text-shadow: 3px 2px 0 rgb(91 115 255 / 0.85);
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-look="riso"]:not([data-theme="light"]) .card,
-  :root[data-look="riso"]:not([data-theme="light"]) .tile {
+  :root[data-look="riso"]:not([data-theme="light"]) .card {
     box-shadow: 6px 6px 0 rgb(91 115 255 / 0.6);
   }
   :root[data-look="riso"]:not([data-theme="light"]) .brand > span,
   :root[data-look="riso"]:not([data-theme="light"]) h1,
   :root[data-look="riso"]:not([data-theme="light"]) h2,
-  :root[data-look="riso"]:not([data-theme="light"]) .tile-value,
   :root[data-look="riso"]:not([data-theme="light"]) .dial-time {
     text-shadow: 3px 2px 0 rgb(91 115 255 / 0.85);
   }

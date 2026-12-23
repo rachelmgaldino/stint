@@ -156,8 +156,7 @@
 }
 
 /* Hand-drawn pen outlines and a strip of washi tape on each card. */
-:root[data-look="notebook"] .card,
-:root[data-look="notebook"] .tile {
+:root[data-look="notebook"] .card {
   border: 2px solid var(--pen);
   border-radius: 22px 34px 26px 38px / 36px 22px 34px 24px;
   position: relative;
@@ -197,8 +196,7 @@
 :root[data-look="notebook"] .brand,
 :root[data-look="notebook"] h1,
 :root[data-look="notebook"] h2,
-:root[data-look="notebook"] .dial-time,
-:root[data-look="notebook"] .tile-value {
+:root[data-look="notebook"] .dial-time {
   font-variation-settings: "INFM" 70, "BNCE" 30;
   font-weight: 700;
   letter-spacing: -0.01em;
