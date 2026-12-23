@@ -10,25 +10,25 @@ import { Pip, RatingFace } from "./Pip";
 const PHONE_LIMIT = 5;
 
 type Props = {
-  /** The sessions and breaks that the filter and the picked task leave, newest first. */
+  /** The sessions and breaks that the filter and the picked task or day leave, newest first. */
   sessions: SessionRecord[];
   /** How many the period has in all. */
   total: number;
   byId: Map<number, Category>;
   /** The id of the session that is picked. */
   picked?: number;
+  /** On a phone the list runs inside the page, so it shows a few and a button for the rest. */
+  phone: boolean;
   onPick(id: number): void;
   onOpen(s: SessionRecord): void;
   onAdd(): void;
 };
 
 /** The period's sessions and breaks, newest day first. */
-export function SessionList({ sessions, total, byId, picked, onPick, onOpen, onAdd }: Props) {
+export function SessionList({ sessions, total, byId, picked, phone, onPick, onOpen, onAdd }: Props) {
   const [notesOnly, setNotesOnly] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const text = t().analytics;
-  // On a phone the list runs inside the page, so it shows a few and a button for the rest.
-  const phone = typeof matchMedia === "function" && matchMedia("(max-width: 640px)").matches;
 
   const listed = sessions.filter((s) => !notesOnly || s.reflection);
   const clamped = phone && !showAll && listed.length > PHONE_LIMIT;

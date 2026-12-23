@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactDuration, computeStats, daysCounted, focusTime, nextRange, percentChange, previousRange, rangeFor, switchRange, taskOf, withOverlaps } from "./analytics";
+import { compactDuration, computeStats, daysCounted, focusTime, nextRange, percentChange, previousRange, rangeFor, splitDay, switchRange, taskOf, withOverlaps } from "./analytics";
 import type { Category, SessionRecord } from "./store";
 
 const MIN = 60_000;
@@ -321,6 +321,21 @@ describe("computeStats", () => {
     expect(o.totalFocus).toBe(90 * MIN);
     expect(o.twice).toBe(30 * MIN);
     expect(o.average).toBe(90 * MIN);
+  });
+
+  it("splits a day by category, saying what two of them shared", () => {
+    const work = session("focus", at(9, 0), 60);
+    const also = session("focus", at(9, 30), 60);
+    const study = session("focus", at(10, 0), 45, { categoryId: 2 });
+    const { categories } = computeStats(range, [work, also, study], [], cats, at(21, 0));
+    // Work runs from 9:00 to 10:30 on two tasks, and Study beside its last half hour.
+    expect(splitDay([study, also, work], categories)).toEqual({ parts: ["Peoplenity 1h30", "Study 45m"], beside: 30 * MIN });
+    expect(splitDay([study], categories)).toEqual({ parts: ["Study 45m"], beside: 0 });
+  });
+
+  it("doesn't call a minute's crossing shared, as times are saved to the minute in places", () => {
+    const list = [session("focus", at(9, 0), 61), session("focus", at(10, 0), 60, { categoryId: 2 })];
+    expect(splitDay(list, computeStats(range, list, [], cats, at(21, 0)).categories).beside).toBe(0);
   });
 
   it("has no change for a category that is new in this period", () => {

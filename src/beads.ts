@@ -1,4 +1,5 @@
-import { startOfDay } from "./dates";
+import { focusTime, groupBy, type Stats } from "./analytics";
+import { startOfDay, startOfWeek } from "./dates";
 import type { CalendarEvent } from "./google";
 import type { SessionRecord } from "./store";
 
@@ -69,4 +70,41 @@ export function boardHours(spans: Span[]): { from: number; to: number } {
     from: Math.min(8, ...spans.map((x) => Math.floor(hour(x, x.start)))),
     to: Math.max(20, ...spans.map((x) => Math.ceil(hour(x, x.end)))),
   };
+}
+
+/** The space after a string of the month, in whole beads. */
+const GAP = 7 / 60;
+
+/** One category's time on a day of the month, or the lit part of it: how long it is and where it starts on the day's line, in minutes. */
+export type DayString = { category: number | null; start: number; min: number; lit: boolean };
+
+/**
+ * A day's focus as one string per category, in the same `order` every day, with
+ * what `picked` lights up first on its string. `full` is the minutes of a whole bead.
+ */
+export function dayStrings(focus: SessionRecord[], order: (number | null)[], full: number, picked: (s: SessionRecord) => boolean = () => true): DayString[] {
+  const strings: DayString[] = [];
+  let start = 0;
+  for (const category of order) {
+    const list = focus.filter((s) => s.categoryId === category);
+    const lit = focusTime(list.filter(picked)) / MIN;
+    for (const [min, on] of [[lit, true], [focusTime(list) / MIN - lit, false]] as const) {
+      // It would read 0m.
+      if (min < 0.5) continue;
+      strings.push({ category, start, min, lit: on });
+      start += min + GAP * full;
+    }
+  }
+  return strings;
+}
+
+/** How many whole beads wide every day of the month is: enough for the longest one, and for 8 hours. */
+export function monthSlots(days: DayString[][], full: number): number {
+  const ends = days.flatMap((strings) => strings.map((x) => x.start + x.min + GAP * full));
+  return Math.ceil(Math.max(8 * 60, ...ends) / full);
+}
+
+/** The month's days by calendar week, cut at its edges, with each week's focus time. */
+export function monthWeeks(perDay: Stats["perDay"]): { days: Stats["perDay"]; ms: number }[] {
+  return [...groupBy(perDay, (d) => startOfWeek(d.day)).values()].map((days) => ({ days, ms: days.reduce((a, d) => a + d.ms, 0) }));
 }

@@ -2223,6 +2223,7 @@ button.ribbon-seg:hover {
   color: var(--on-pastel);
   font-size: 11px;
   font-weight: 800;
+  line-height: 15px;
 }
 
 .board-day {
@@ -2238,7 +2239,7 @@ button.ribbon-seg:hover {
 }
 
 .hour-line,
-.empty-half,
+.empty-slot,
 .board-now {
   position: absolute;
   pointer-events: none;
@@ -2251,7 +2252,7 @@ button.ribbon-seg:hover {
   background: var(--track);
 }
 
-.empty-half {
+.empty-slot {
   top: calc(20px + var(--slot) * 0.49);
   width: 6px;
   height: 6px;
@@ -2293,7 +2294,7 @@ button.ribbon-seg:hover {
   inset: 0 -7px;
 }
 
-.run-ring {
+.pick-ring {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -2305,9 +2306,9 @@ button.ribbon-seg:hover {
   opacity: 0;
 }
 
-.run:hover .run-ring,
-.run:focus-visible .run-ring,
-.run[aria-pressed="true"] .run-ring {
+.run:hover .pick-ring,
+.run:focus-visible .pick-ring,
+.run[aria-pressed="true"] .pick-ring {
   opacity: 1;
 }
 
@@ -2329,7 +2330,7 @@ button.ribbon-seg:hover {
 .bead {
   position: relative;
   flex: none;
-  width: max(6px, var(--slot) * 0.86 * var(--bead));
+  width: max(var(--bead-min, 6px), var(--slot) * 0.86 * var(--bead));
   aspect-ratio: 1;
   border-radius: 50%;
 }
@@ -2337,7 +2338,7 @@ button.ribbon-seg:hover {
 /* The line between the beads: its edge lies under them and its fill over their outlines, so one outline runs around the whole string. */
 .join {
   position: absolute;
-  height: calc(var(--slot) * 0.224);
+  height: max(2px, var(--slot) * 0.224);
   background: var(--rim);
   box-shadow: none;
 }
@@ -2437,7 +2438,7 @@ button.ribbon-seg:hover {
   }
 }
 
-.run-tip {
+.board-tip {
   display: none;
   position: absolute;
   top: -32px;
@@ -2455,35 +2456,279 @@ button.ribbon-seg:hover {
   pointer-events: none;
 }
 
-.run-tip strong {
+.board-tip strong {
   font-weight: 800;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.run-tip span {
+.board-tip span {
   flex: none;
 }
 
-.run.late .run-tip {
+.run.late .board-tip {
   left: auto;
   right: -10px;
 }
 
-.run.low .run-tip {
+.run.low .board-tip {
   top: calc(100% + 6px);
 }
 
 /* A phone has no hover, and a tap would leave the label open. */
 @media (min-width: 641px) {
-  .run:hover .run-tip,
-  .run:focus-visible .run-tip {
+  .run:hover .board-tip,
+  .run:focus-visible .board-tip,
+  .month-day:hover .board-tip,
+  .month-day:focus-visible .board-tip {
     display: flex;
   }
 
   .run:hover .run-time,
   .run:focus-visible .run-time {
     visibility: hidden;
+  }
+}
+
+/* The month's board: a row per week, and on each day a string per category. */
+.month-board {
+  --bead-min: 5px;
+}
+
+.month-board .board-row {
+  padding: 3px 0;
+}
+
+.month-board .board-head {
+  padding: 0 0 2px;
+  font-weight: 700;
+}
+
+.month-board .day-open {
+  margin-top: 5px;
+}
+
+.month-days {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  align-items: start;
+  gap: 0 26px;
+}
+
+/* --slot is the width of a whole bead here. */
+.month-day {
+  --slot: calc(100cqw / var(--slots));
+  --size: max(var(--bead-min), var(--slot) * 0.86);
+  position: relative;
+  z-index: 1;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 8px 10px 11px;
+  border-radius: 16px;
+  container-type: inline-size;
+  text-align: left;
+}
+
+.month-day:hover {
+  background: var(--soft);
+}
+
+.month-day:hover,
+.month-day:focus-visible {
+  z-index: 9;
+}
+
+.month-day[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--pick);
+}
+
+.month-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.month-top strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.month-top strong.best {
+  margin: -4px;
+  padding: 4px;
+  border-radius: 99px;
+  background: var(--best-bg);
+  color: var(--best-text);
+}
+
+.month-top .today-tag {
+  margin: 0;
+}
+
+.month-date {
+  min-width: 17px;
+  color: var(--muted);
+}
+
+.month-day[aria-current] .month-date {
+  color: var(--text);
+}
+
+.month-picked {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 12px;
+  color: var(--pick);
+}
+
+.month-line {
+  position: relative;
+  display: block;
+  height: var(--size);
+  margin-top: 8px;
+}
+
+.month-line .empty-slot {
+  top: 50%;
+  width: min(5px, var(--slot) * 0.5);
+  height: min(5px, var(--slot) * 0.5);
+}
+
+.month-string {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.month-string .string {
+  inset: 0;
+}
+
+.month-string .pick-ring {
+  width: max(100% + 6px, var(--size) + 7px);
+  height: calc(var(--size) + 7px);
+  opacity: 1;
+}
+
+.month-day .board-tip {
+  top: auto;
+  bottom: calc(100% + 4px);
+  left: 0;
+  width: max-content;
+  max-width: 600px;
+  white-space: normal;
+}
+
+.month-day.late .board-tip {
+  left: auto;
+  right: 0;
+}
+
+.month-day .board-tip strong {
+  flex: none;
+}
+
+.month-day .board-tip span {
+  flex: initial;
+}
+
+/* In a narrow window the week goes over its days, and in a day the total under the number. */
+[data-narrower] .month-board {
+  .board-row {
+    display: block;
+    padding: 0 0 4px;
+    border-top: 1px solid var(--track);
+  }
+
+  .board-head {
+    border: 0;
+  }
+
+  .board-head .month-days {
+    margin-top: 6px;
+  }
+
+  .month-days {
+    gap: 0 10px;
+  }
+
+  .name-rest,
+  .month-top .today-tag {
+    display: none;
+  }
+
+  .day-open {
+    min-height: 44px;
+    margin: 0 -8px -6px;
+    padding: 0 8px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    font-size: 14px;
+  }
+
+  /* The tag goes after the total. */
+  .day-open > span {
+    display: contents;
+  }
+
+  .day-open .today-tag {
+    order: 1;
+    margin: 0;
+  }
+
+  .day-open strong {
+    font-size: 19px;
+  }
+
+  .month-day {
+    width: calc(100% + 12px);
+    margin: 0 -6px;
+    padding: 6px 6px 9px;
+  }
+
+  .month-top {
+    display: block;
+    font-size: 13px;
+  }
+
+  /* The day's number is right above it here. */
+  .month-top strong.best {
+    padding-block: 0;
+  }
+
+  .month-date {
+    display: block;
+    width: fit-content;
+    min-width: 0;
+    line-height: 18px;
+  }
+
+  .month-day[aria-current] .month-date {
+    margin-left: -6px;
+    padding: 0 6px;
+    border-radius: 99px;
+    background: var(--apricot);
+    color: var(--on-pastel);
+  }
+
+  .month-picked {
+    margin-left: 6px;
+  }
+
+  .month-line {
+    margin-top: 5px;
+  }
+
+  .board-tip {
+    max-width: 400px;
   }
 }
 
@@ -2548,7 +2793,12 @@ button.ribbon-seg:hover {
   white-space: nowrap;
 }
 
-.foot-clear {
+.foot-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.foot-buttons button {
   height: 44px;
   padding: 0 16px;
   border-radius: 15px;
@@ -2557,7 +2807,7 @@ button.ribbon-seg:hover {
   font-weight: 800;
 }
 
-.foot-clear:hover {
+.foot-buttons button:hover {
   background: var(--sunken);
 }
 
@@ -2992,92 +3242,12 @@ select.select-pill {
   color: var(--matcha-lip);
 }
 
-.day-chart {
-  position: relative;
-  height: 220px;
-  margin: 8px 0 26px 30px;
-}
-
-.grid-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1px dashed var(--line);
-}
-
-.grid-line span {
-  position: absolute;
-  left: -30px;
-  top: -8px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
 .bars {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: flex-end;
   gap: 8px;
-}
-
-.bars.dense {
-  gap: 3px;
-}
-
-.bar-slot {
-  position: relative;
-  flex: 1;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  outline: none;
-}
-
-.day-chart .bar {
-  width: min(28px, 100%);
-  min-height: 4px;
-  border-radius: 8px;
-}
-
-.bar-slot:hover .bar,
-.bar-slot:focus-visible .bar {
-  filter: brightness(1.05) saturate(1.15);
-}
-
-.bar-label {
-  position: absolute;
-  bottom: -22px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.bar-label.faint {
-  visibility: hidden;
-}
-
-.bar-tip {
-  display: none;
-  position: absolute;
-  top: -8px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  background: var(--ink);
-  color: var(--on-ink);
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 700;
-  z-index: 2;
-  flex-direction: column;
-  align-items: center;
-}
-
-.bar-slot:hover .bar-tip,
-.bar-slot:focus-visible .bar-tip {
-  display: flex;
 }
 
 /* Settings */

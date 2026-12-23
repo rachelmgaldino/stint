@@ -57,8 +57,8 @@ export function nextRange(r: Range, now?: number): Range {
 /** The category Analytics is narrowed to: its id, null for focus without one, or "all". */
 export type Filter = number | null | "all";
 
-/** What is lit up: a task by its key, a session by its id. A session picked inside a picked task lights up alone. */
-export type Picked = { task?: string; session?: number };
+/** What is lit up: a task by its key, a session by its id, or a whole day of the month. A session picked inside a picked task or day lights up alone. */
+export type Picked = { task?: string; session?: number; day?: number };
 
 export type TaskRow = { key: string; name: string; ms: number; sessions: number; days: number };
 
@@ -101,9 +101,9 @@ export type Stats = {
 
 export const sum = (list: SessionRecord[]) => list.reduce((a, s) => a + s.focusedMs, 0);
 
-export function groupBy<K>(list: SessionRecord[], keyOf: (s: SessionRecord) => K): Map<K, SessionRecord[]> {
-  const groups = new Map<K, SessionRecord[]>();
-  for (const s of list) groups.set(keyOf(s), [...(groups.get(keyOf(s)) ?? []), s]);
+export function groupBy<T, K>(list: T[], keyOf: (x: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
+  for (const x of list) groups.set(keyOf(x), [...(groups.get(keyOf(x)) ?? []), x]);
   return groups;
 }
 
@@ -171,6 +171,13 @@ export function daysCounted(r: Range, now: number): number {
 export function averageDay(focus: SessionRecord[]): number | null {
   const totals = [...groupBy(focus, (s) => startOfDay(s.startedAt)).values()].map(focusTime).filter((ms) => ms > 0);
   return totals.length ? totals.reduce((a, ms) => a + ms, 0) / totals.length : null;
+}
+
+/** A day's focus by category, "Study 5h", and the time that two of them shared, which its total counts once. */
+export function splitDay(focus: SessionRecord[], rows: CategoryRow[]): { parts: string[]; beside: number } {
+  const spent = rows.map((c) => ({ name: c.name, ms: focusTime(focus.filter((s) => s.categoryId === c.key)) })).filter((c) => c.ms > 0);
+  const beside = spent.reduce((a, c) => a + c.ms, 0) - focusTime(focus);
+  return { parts: spent.map((c) => `${c.name} ${shortDuration(c.ms)}`), beside: beside > 60_000 ? beside : 0 };
 }
 
 /** What a category is called and the fill it is drawn in. */
