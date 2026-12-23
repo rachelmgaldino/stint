@@ -49,7 +49,6 @@
   --bar-deep: #23362c;
   --bar-deep-text: #eef2e8;
   --shade: 35 54 44;
-  --rose: #dc93a6;
 }
 
 @media (prefers-color-scheme: dark) {

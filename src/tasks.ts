@@ -5,7 +5,7 @@ import * as T from "./timer";
 // worked on at that minute and starts the next while the timer keeps going.
 // Each task is saved as its own record, linked to the others by the session's
 // start time (partOf), so the day's diary has the exact time spent on each
-// while analytics and the calendar still see one session.
+// while the daily goal and the copied summary still count one session.
 
 /** A task finished earlier in the running session. It began where the one before it ended, or at the session's start. */
 export type DoneTask = { intention: string; categoryId: number | null; endedAt: number; focusedMs: number };
@@ -57,16 +57,6 @@ export function sessionKey(s: SessionRecord): string {
 /** How many focus sessions the records make, counting a session with several tasks once. */
 export function countSessions(list: SessionRecord[]): number {
   return new Set(list.filter((s) => s.kind === "focus").map(sessionKey)).size;
-}
-
-/** True when the record carries on from an earlier task in the same session. */
-export function isNextTask(s: SessionRecord, list: SessionRecord[]): boolean {
-  return s.partOf != null && list.some((o) => o.id !== s.id && o.partOf === s.partOf && o.startedAt < s.startedAt);
-}
-
-/** One record per session: the first task of each session with several, and every other record as it is. */
-export function firstParts(list: SessionRecord[]): SessionRecord[] {
-  return list.filter((s) => !isNextTask(s, list));
 }
 
 /** One record per session with its tasks put together: the first one's start, the last one's end, the focus time added up. */

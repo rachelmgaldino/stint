@@ -2,7 +2,6 @@ import { addDays, startOfDay, startOfWeek } from "./dates";
 import type { Category, SessionRecord } from "./store";
 import { soft } from "./colors";
 import { t } from "./i18n";
-import { firstParts } from "./tasks";
 
 export type RangeKind = "day" | "week" | "month";
 /** anchor is the day the person is looking at inside the range, so switching between
@@ -75,8 +74,6 @@ export type CategoryRow = {
   tasks: TaskRow[];
 };
 
-export type IntentionRow = { name: string; color: string; ms: number; ratio: number; sessions: number };
-
 export type Stats = {
   totalFocus: number;
   totalBreak: number;
@@ -84,17 +81,10 @@ export type Stats = {
   average: number | null;
   /** Focus that ran at the same time as other focus, which the total counts once. */
   twice: number;
-  avgFocusPerDay: number;
   focusChange: number | null;
-  breakChange: number | null;
-  avgChange: number | null;
   /** Focus time per break time, or null with no breaks. */
   focusPerBreak: number | null;
-  ratings: { focused: number; neutral: number; distracted: number };
-  mostFocused: string | null;
-  mostDistracted: string | null;
   categories: CategoryRow[];
-  intentions: IntentionRow[];
   /** Focus time per day of the range. */
   perDay: { day: number; ms: number }[];
 };
@@ -157,16 +147,6 @@ export function percentChange(current: number, previous: number): number | null 
   return ((current - previous) / previous) * 100;
 }
 
-/**
- * Days that count towards the daily average: the whole range for a past
- * period, or the days up to and including today for the current one.
- */
-export function daysCounted(r: Range, now: number): number {
-  const end = Math.min(r.to, addDays(startOfDay(now), 1));
-  if (end <= r.from) return 1;
-  return Math.max(1, Math.round((end - r.from) / 86_400_000));
-}
-
 /** Focus of an average day, counting only the days that have any; null with none. */
 export function averageDay(focus: SessionRecord[]): number | null {
   const totals = [...groupBy(focus, (s) => startOfDay(s.startedAt)).values()].map(focusTime).filter((ms) => ms > 0);
@@ -194,37 +174,18 @@ export function taskOf(s: SessionRecord, byId: Map<number, Category>): Pick<Task
   return { key: `${s.kind} ${s.categoryId} ${name}`, name };
 }
 
-function categoryWithMost(focus: SessionRecord[], rating: number, names: Map<number, Category>): string | null {
-  const tally = new Map<number, { n: number; ms: number }>();
-  for (const s of focus) {
-    if (s.rating !== rating || s.categoryId === null) continue;
-    const t = tally.get(s.categoryId) ?? { n: 0, ms: 0 };
-    tally.set(s.categoryId, { n: t.n + 1, ms: t.ms + s.focusedMs });
-  }
-  let best: [number, { n: number; ms: number }] | null = null;
-  for (const entry of tally) {
-    if (!best || entry[1].n > best[1].n || (entry[1].n === best[1].n && entry[1].ms > best[1].ms)) best = entry;
-  }
-  return best ? (names.get(best[0])?.name ?? null) : null;
-}
-
 export function computeStats(
   range: Range,
   sessions: SessionRecord[],
   previous: SessionRecord[],
   categories: Category[],
-  now: number,
 ): Stats {
   const names = new Map(categories.map((c) => [c.id, c]));
   const focus = sessions.filter((s) => s.kind === "focus");
   const breaks = sessions.filter((s) => s.kind === "break");
   const prevFocus = previous.filter((s) => s.kind === "focus");
-  const prevBreaks = previous.filter((s) => s.kind === "break");
   const totalFocus = focusTime(focus);
-  const prevTotal = focusTime(prevFocus);
   const totalBreak = sum(breaks);
-  const days = daysCounted(range, now);
-  const prevAvg = prevTotal / daysCounted(previousRange(range), now);
 
   const added = sum(focus);
   const categoryRows: CategoryRow[] = [...groupBy(focus, (s) => s.categoryId).entries()]
@@ -249,18 +210,6 @@ export function computeStats(
     })
     .sort((a, b) => b.ms - a.ms);
 
-  // Sessions without an intention are grouped under their category's name.
-  const byIntention = new Map<string, { color: string; ms: number; sessions: number }>();
-  for (const s of focus) {
-    const c = s.categoryId !== null ? names.get(s.categoryId) : undefined;
-    const name = s.intention.trim() || c?.name || t().analytics.noIntention;
-    const row = byIntention.get(name) ?? { color: c?.color ?? "var(--accent)", ms: 0, sessions: 0 };
-    byIntention.set(name, { ...row, ms: row.ms + s.focusedMs, sessions: row.sessions + 1 });
-  }
-  const intentions = [...byIntention.entries()]
-    .map(([name, r]) => ({ name, ...r, ratio: totalFocus ? r.ms / totalFocus : 0 }))
-    .sort((a, b) => b.ms - a.ms);
-
   const perDay: Stats["perDay"] = [];
   for (let d = range.from; d < range.to; d = addDays(d, 1)) {
     perDay.push({ day: d, ms: focusTime(focus.filter((s) => startOfDay(s.startedAt) === d)) });
@@ -271,21 +220,9 @@ export function computeStats(
     totalBreak,
     average: averageDay(focus),
     twice: added - totalFocus,
-    avgFocusPerDay: totalFocus / days,
-    focusChange: percentChange(totalFocus, prevTotal),
-    breakChange: percentChange(totalBreak, sum(prevBreaks)),
-    avgChange: percentChange(totalFocus / days, prevAvg),
+    focusChange: percentChange(totalFocus, focusTime(prevFocus)),
     focusPerBreak: totalBreak > 0 ? totalFocus / totalBreak : null,
-    // A session with several tasks is rated once.
-    ratings: {
-      focused: firstParts(focus).filter((s) => s.rating === 3).length,
-      neutral: firstParts(focus).filter((s) => s.rating === 2).length,
-      distracted: firstParts(focus).filter((s) => s.rating === 1).length,
-    },
-    mostFocused: categoryWithMost(focus, 3, names),
-    mostDistracted: categoryWithMost(focus, 1, names),
     categories: categoryRows,
-    intentions,
     perDay,
   };
 }
@@ -303,7 +240,7 @@ export function compactDuration(ms: number): string {
   return m % 60 === 0 ? `${h}h` : `${h}h${m % 60}min`;
 }
 
-/** "2h33", "24m", "3h" for tight spots like the phone's week chart. */
+/** "2h33", "24m", "3h" for tight spots like the days of the month. */
 export function shortDuration(ms: number): string {
   const m = Math.round(ms / 60_000);
   const h = Math.floor(m / 60);
