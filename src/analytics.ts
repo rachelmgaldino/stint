@@ -1,5 +1,6 @@
 import { addDays, startOfDay, startOfWeek } from "./dates";
 import type { Category, SessionRecord } from "./store";
+import { soft } from "./colors";
 import { t } from "./i18n";
 import { firstParts } from "./tasks";
 
@@ -53,15 +54,19 @@ export function nextRange(r: Range, now?: number): Range {
   return shiftRange(r, 1, now);
 }
 
+export type TaskRow = { key: string; name: string; ms: number; sessions: number; days: number };
+
 export type CategoryRow = {
-  /** Category id, or "break" for the break row. */
-  key: number | "break";
+  /** Category id, or null for focus without one. */
+  key: number | null;
   name: string;
+  /** The fill it is drawn in, already softened. */
   color: string;
   ms: number;
-  /** Share of all tracked time, focus and breaks together. */
+  /** Share of the focus time, every session added up. */
   ratio: number;
   change: number | null;
+  tasks: TaskRow[];
 };
 
 export type IntentionRow = { name: string; color: string; ms: number; ratio: number; sessions: number };
@@ -69,6 +74,10 @@ export type IntentionRow = { name: string; color: string; ms: number; ratio: num
 export type Stats = {
   totalFocus: number;
   totalBreak: number;
+  /** Focus of an average day, or null without focus. */
+  average: number | null;
+  /** Focus that ran at the same time as other focus, which the total counts once. */
+  twice: number;
   avgFocusPerDay: number;
   focusChange: number | null;
   breakChange: number | null;
@@ -85,6 +94,12 @@ export type Stats = {
 };
 
 const sum = (list: SessionRecord[]) => list.reduce((a, s) => a + s.focusedMs, 0);
+
+function groupBy<K>(list: SessionRecord[], keyOf: (s: SessionRecord) => K): Map<K, SessionRecord[]> {
+  const groups = new Map<K, SessionRecord[]>();
+  for (const s of list) groups.set(keyOf(s), [...(groups.get(keyOf(s)) ?? []), s]);
+  return groups;
+}
 
 /**
  * Focus time with sessions that overlap (a side task timed beside another)
@@ -146,6 +161,18 @@ export function daysCounted(r: Range, now: number): number {
   return Math.max(1, Math.round((end - r.from) / 86_400_000));
 }
 
+/** Focus of an average day, counting only the days that have any; null with none. */
+export function averageDay(focus: SessionRecord[]): number | null {
+  const totals = [...groupBy(focus, (s) => startOfDay(s.startedAt)).values()].map(focusTime).filter((ms) => ms > 0);
+  return totals.length ? totals.reduce((a, ms) => a + ms, 0) / totals.length : null;
+}
+
+/** The task of a focus session, called by its category, or "Focus", when it has no name. The same name in two categories is two tasks. */
+export function taskOf(s: SessionRecord, c: Category | undefined): Pick<TaskRow, "key" | "name"> {
+  const name = s.intention.trim() || c?.name || t().focus;
+  return { key: `${s.categoryId} ${name}`, name };
+}
+
 function categoryWithMost(focus: SessionRecord[], rating: number, names: Map<number, Category>): string | null {
   const tally = new Map<number, { n: number; ms: number }>();
   for (const s of focus) {
@@ -175,39 +202,33 @@ export function computeStats(
   const totalFocus = focusTime(focus);
   const prevTotal = focusTime(prevFocus);
   const totalBreak = sum(breaks);
-  const all = totalFocus + totalBreak;
   const days = daysCounted(range, now);
   const prevAvg = prevTotal / daysCounted(previousRange(range), now);
 
-  const byCategory = new Map<number, SessionRecord[]>();
-  for (const s of focus) {
-    if (s.categoryId === null) continue;
-    byCategory.set(s.categoryId, [...(byCategory.get(s.categoryId) ?? []), s]);
-  }
-  const categoryRows: CategoryRow[] = [...byCategory.entries()]
+  const added = sum(focus);
+  const categoryRows: CategoryRow[] = [...groupBy(focus, (s) => s.categoryId).entries()]
     .map(([id, list]) => {
       const ms = sum(list);
-      const c = names.get(id);
+      const c = id !== null ? names.get(id) : undefined;
       return {
         key: id,
-        name: c?.name ?? t().analytics.removedCategory,
-        color: c?.color ?? "var(--muted)",
+        name: id === null ? t().report.noCategory : (c?.name ?? t().analytics.removedCategory),
+        color: c ? soft(c.color) : "var(--placeholder)",
         ms,
-        ratio: all ? ms / all : 0,
+        ratio: added ? ms / added : 0,
         change: percentChange(ms, sum(prevFocus.filter((s) => s.categoryId === id))),
+        tasks: [...groupBy(list, (s) => taskOf(s, c).key).entries()]
+          .map(([key, parts]) => ({
+            key,
+            name: taskOf(parts[0], c).name,
+            ms: sum(parts),
+            sessions: parts.length,
+            days: new Set(parts.map((s) => startOfDay(s.startedAt))).size,
+          }))
+          .sort((a, b) => b.ms - a.ms),
       };
     })
     .sort((a, b) => b.ms - a.ms);
-  if (totalBreak > 0) {
-    categoryRows.push({
-      key: "break",
-      name: t().break,
-      color: "var(--break)",
-      ms: totalBreak,
-      ratio: totalBreak / all,
-      change: percentChange(totalBreak, sum(prevBreaks)),
-    });
-  }
 
   // Sessions without an intention are grouped under their category's name.
   const byIntention = new Map<string, { color: string; ms: number; sessions: number }>();
@@ -229,6 +250,8 @@ export function computeStats(
   return {
     totalFocus,
     totalBreak,
+    average: averageDay(focus),
+    twice: added - totalFocus,
     avgFocusPerDay: totalFocus / days,
     focusChange: percentChange(totalFocus, prevTotal),
     breakChange: percentChange(totalBreak, sum(prevBreaks)),
