@@ -120,6 +120,8 @@ test("the beads stay the same size in a window bigger than the one Stint is draw
   for (const view of ["Week", "Month", "Day"]) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("button", { name: view, exact: true }).click();
+    // Today is a Sunday without sessions, and Saturday has one.
+    if (view === "Day") await page.getByRole("button", { name: "Previous period" }).click();
     const drawn = await bead();
     await page.setViewportSize({ width: 1920, height: 1080 });
     expect.soft(await bead(), view).toBeCloseTo(drawn, 0);

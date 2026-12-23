@@ -249,7 +249,7 @@ export default function App() {
     [google, settings.calendar.showEvents, settings.calendar.hidden, settings.language],
   );
 
-  // A day open in Analytics shows its week too, and compares with the week before.
+  // A day open in Analytics compares with the week before. Its events load with its week's, so the next day doesn't ask Google again.
   const around = useMemo(() => (range.kind === "day" ? switchRange(range, "week") : range), [range]);
 
   // The day on the Today ribbon, and the week open in Analytics.
@@ -963,7 +963,6 @@ export default function App() {
           range={range}
           sessions={rangeData.sessions}
           previous={rangeData.previous}
-          week={rangeData.week}
           categories={allCategories}
           now={now}
           events={unconverted(rangeEvents, rangeData.week)}

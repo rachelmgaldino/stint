@@ -98,7 +98,7 @@ export function dayStrings(focus: SessionRecord[], order: (number | null)[], ful
   return strings;
 }
 
-/** How many whole beads wide every day of a month or a week is: enough for the longest one, and for 8 hours. */
+/** How many whole beads wide every day of a month is: enough for the longest one, and for 8 hours. */
 export function daySlots(days: DayString[][], full: number): number {
   const ends = days.flatMap((strings) => strings.map((x) => x.start + x.min + GAP * full));
   return Math.ceil(Math.max(8 * 60, ...ends) / full);

@@ -1,14 +1,14 @@
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { categoryLook, dayTime, focusTime, groupBy, shortDuration, sum, type Filter, type Picked } from "../analytics";
-import { beadsOf, daySlots, dayStory, dayStrings, eventsOn, type InStory, type StoryRow } from "../beads";
-import { clockTime, longDay, startOfDay, timeRange, weekDays } from "../dates";
+import { categoryLook, shortDuration, sum, type Filter, type Picked } from "../analytics";
+import { beadsOf, dayStory, eventsOn, type InStory, type StoryRow } from "../beads";
+import { clockTime, startOfDay, timeRange } from "../dates";
 import { countable, eventKey, type CalendarEvent } from "../google";
-import { capitalize, formatDate, t } from "../i18n";
+import { t } from "../i18n";
 import { copyText, saveReport } from "../platform";
 import { dayCsv, daySummary, isoDay } from "../report";
 import type { Category, SessionRecord } from "../store";
 import { joinParts } from "../tasks";
-import { Beads, DayLine } from "./Beads";
+import { Beads } from "./Beads";
 import { CalendarIcon, CoffeeIcon, CopyIcon, DownloadIcon, PlusIcon } from "./icons";
 import { Pip } from "./Pip";
 import { Entry } from "./SessionList";
@@ -18,10 +18,6 @@ const MIN = 60_000;
 type Props = {
   day: number;
   now: number;
-  /** Every session of the week the day is in: they set how wide a bead of its strip is, and whether the weekend shows, whatever the filter. */
-  week: SessionRecord[];
-  /** What the filter leaves of them. */
-  weekShown: SessionRecord[];
   /** The day's sessions and breaks under the filter. */
   sessions: SessionRecord[];
   /** The ones of the picked task, or all of them without one. */
@@ -35,7 +31,6 @@ type Props = {
   filter: Filter;
   picked: Picked;
   onPick(p: Picked): void;
-  onDay(d: number): void;
   onOpen(s: SessionRecord): void;
   onEvent(e: CalendarEvent): void;
   /** Makes a past event into a focus session. */
@@ -44,44 +39,6 @@ type Props = {
   /** Where the time went. */
   children: ReactNode;
 };
-
-/** The week of the open day, to move between its days. */
-function WeekStrip({ day, now, week, weekShown, events, byId, onDay }: Pick<Props, "day" | "now" | "week" | "weekShown" | "events" | "byId" | "onDay">) {
-  const today = startOfDay(now);
-  const focusOn = (d: number, list: SessionRecord[]) => list.filter((s) => s.kind === "focus" && startOfDay(s.startedAt) === d);
-  const days = weekDays(day).filter((d, i) => i < 5 || d === day || focusOn(d, week).length > 0 || eventsOn(d, events).length > 0);
-  // The week's biggest category first, on every day.
-  const order = [...groupBy(week.filter((s) => s.kind === "focus"), (s) => s.categoryId)].sort(([, a], [, b]) => sum(b) - sum(a)).map(([id]) => id);
-  const slots = daySlots(days.map((d) => dayStrings(focusOn(d, week), order, 60)), 60);
-  return (
-    <nav className="card week-strip" style={{ "--slots": slots, "--columns": days.length } as CSSProperties} aria-label={t().analytics.kinds.week}>
-      {days.map((d) => {
-        const focus = focusOn(d, weekShown);
-        const ms = focusTime(focus);
-        const time = dayTime(ms, d > today);
-        return (
-          <button
-            key={d}
-            className="day-cell"
-            aria-label={`${longDay(d)}, ${time}`}
-            aria-current={d === today ? "date" : undefined}
-            aria-pressed={d === day}
-            onClick={() => onDay(d)}
-          >
-            <span className="day-top">
-              <span className="day-name">
-                {capitalize(formatDate(d, { weekday: "short" }))} {new Date(d).getDate()}
-              </span>
-              <strong className={ms === 0 ? "muted" : undefined}>{time}</strong>
-              {d === today && <span className="today-tag">{t().timer.today}</span>}
-            </span>
-            <DayLine strings={dayStrings(focus, order, 60)} full={60} slots={slots} byId={byId} />
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
 
 /** Saves the day as a CSV or copies a short summary, each saying so for a moment. */
 function DayExport({ day, sessions, categories }: { day: number; sessions: SessionRecord[]; categories: Category[] }) {
@@ -145,8 +102,8 @@ export function CopyButton({ title, text }: { title: string; text(): string }) {
   );
 }
 
-/** The day: its week to move in, everything that happened from top to bottom, and where the time went. */
-export function DayAnalytics({ day, now, week, weekShown, sessions, listed, total, events, categories, byId, filter, picked, onPick, onDay, onOpen, onEvent, onCountEvent, onAdd, children }: Props) {
+/** The day: everything that happened from top to bottom, and where the time went. */
+export function DayAnalytics({ day, now, sessions, listed, total, events, categories, byId, filter, picked, onPick, onOpen, onEvent, onCountEvent, onAdd, children }: Props) {
   const [notesOnly, setNotesOnly] = useState(false);
   const text = t().analytics;
   const today = startOfDay(now);
@@ -300,7 +257,6 @@ export function DayAnalytics({ day, now, week, weekShown, sessions, listed, tota
 
   return (
     <>
-      <WeekStrip day={day} now={now} week={week} weekShown={weekShown} events={events} byId={byId} onDay={onDay} />
       <div className="went-row">
         <section className="card day-card" aria-label={text.yourDay}>
           <div className="card-head">
