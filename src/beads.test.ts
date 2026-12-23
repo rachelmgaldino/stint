@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beadsOf, boardHours, dayStory, dayStrings, eventsOn, daySlots, monthWeeks, stringsOf, type TimedEvent } from "./beads";
+import { beadsOf, boardHours, dayStory, dayStrings, eventsOn, daySlots, monthWeeks, stringsOf, toneOf, type TimedEvent } from "./beads";
 import { inputTime } from "./dates";
 import type { SessionRecord } from "./store";
 
@@ -31,10 +31,6 @@ const event = (start: number, end: number): TimedEvent => ({
   event: { id: "e", calendarId: "c", title: "Call", color: "#4f8ee8", start, end, allDay: false },
 });
 
-/** Each thing as "start hour, string", in the order they are drawn. */
-const lanes = (sessions: SessionRecord[], events: TimedEvent[] = []) =>
-  stringsOf(sessions, events).map((x) => [new Date(x.start).getHours(), x.lane]);
-
 describe("beads", () => {
   it("fills whole beads and puts what is left on a smaller one", () => {
     expect(beadsOf(70, 30)).toEqual([30, 30, 10]);
@@ -55,38 +51,183 @@ describe("beads", () => {
 });
 
 describe("a day's strings", () => {
-  it("keeps tasks of a category that follow each other on the same string", () => {
-    // Work starts beside Study, so on the second string, and its next task stays there although the first is free by then.
-    const work = [session(at(9), at(10), 1), session(at(10), at(11), 1), session(at(11), at(12), 1)];
-    // Newest first, as the store lists them.
-    expect(lanes([session(at(8), at(9, 30), 2), ...work].reverse())).toEqual([[8, 0], [9, 1], [10, 1], [11, 1]]);
+  const task = (intention: string, start: number, end: number, extra: Partial<SessionRecord> = {}) => session(start, end, 1, { intention, ...extra });
+  const nameOf = (s: SessionRecord) => (s.kind === "break" ? "break" : s.intention);
+  const times = (x: { start: number; end: number }) => `${inputTime(x.start)} to ${inputTime(x.end)}`;
+
+  /** What each session draws and who is on in those minutes, the fill first: "B 10:00 to 11:00, A B" is a stripe of B over A. */
+  const drawn = (sessions: SessionRecord[], events: TimedEvent[] = []) =>
+    stringsOf(sessions, events)
+      .flatMap((x) => ("event" in x ? [] : x.paint.map((p) => `${nameOf(x.session)} ${times(p)}, ${p.on.map(nameOf).join(" ")}`)))
+      .sort();
+
+  /** The strings that focus hangs on, by the clock, with their beads. */
+  const strings = (sessions: SessionRecord[]) => [
+    ...new Set(
+      stringsOf(sessions, [])
+        .flatMap((x) => ("event" in x || x.session.kind === "break" ? [] : x.paint))
+        .map((p) => `${times(p.string)}: ${p.string.beads.join(" ")}`),
+    ),
+  ];
+
+  /** The bands of each thing, from the top: "A 10:00 to 11:00, 1 of 2" is the upper half. */
+  const bands = (sessions: SessionRecord[], events: TimedEvent[] = []) =>
+    stringsOf(sessions, events).map((x) => [
+      "event" in x ? "event" : nameOf(x.session),
+      ...x.bands.map((b) => `${times(b)}, ${b.nth + 1} of ${b.of}`),
+    ]);
+
+  it("hangs tasks that share time on one string, through a third one too", () => {
+    // A and C don't touch, and B touches both. Newest first, as the store lists them.
+    const chain = [task("C", at(10, 30), at(12)), task("B", at(9, 30), at(11)), task("A", at(9), at(10))];
+    expect(strings(chain)).toEqual(["09:00 to 12:00: 30 30 30 30 30 30"]);
+    // B ends long before A, which C still touches.
+    expect(strings([task("A", at(9), at(12)), task("B", at(9, 30), at(10)), task("C", at(11), at(13))])).toEqual(["09:00 to 13:00: 30 30 30 30 30 30 30 30"]);
   });
 
-  it("starts another category on the first string that is free", () => {
-    expect(lanes([session(at(8), at(9, 30), 2), session(at(9), at(10), 1), session(at(10), at(11), 2)])).toEqual([[8, 0], [9, 1], [10, 0]]);
+  it("gives tasks that follow each other a string each, times saved 30 seconds over each other too", () => {
+    for (const [over, beads] of [[0, "30 30"], [30_000, "30.25 30.25"]] as const) {
+      const list = [task("A", at(9), at(10) + over), task("B", at(10), at(11)), rest(at(11) - over, at(11, 30))];
+      expect(strings(list)).toEqual([`09:00 to 10:00: ${beads}`, "10:00 to 11:00: 30 30"]);
+      expect(drawn(list).map((x) => x.split(", ")[1])).toEqual(["A", "B", "break"]);
+      expect(bands(list).map((x) => x.length)).toEqual([2, 2, 2]);
+    }
+    // Two at once, and a third that only follows them.
+    expect(strings([task("A", at(8), at(9, 30)), task("B", at(9), at(10)), task("C", at(10), at(11))])).toEqual(["08:00 to 10:00: 30 30 30 30", "10:00 to 11:00: 30 30"]);
   });
 
-  it("takes times saved 30 seconds over each other as one after the other", () => {
-    const over = 30_000;
-    expect(lanes([session(at(8), at(9, 30), 2), session(at(9), at(10) + over, 1), session(at(10), at(11), 1)])).toEqual([[8, 0], [9, 1], [10, 1]]);
-    expect(lanes([session(at(8), at(9) + over, 1), session(at(9), at(10), 2), rest(at(10) - over, at(11))])).toEqual([[8, 0], [9, 0], [9, 0]]);
+  it("counts a minute at the same time, and nothing less", () => {
+    expect(strings([task("A", at(9), at(12)), task("B", at(11, 59), at(13))])).toHaveLength(1);
+    expect(strings([task("A", at(9), at(12)), task("B", at(11, 59) + 1000, at(13))])).toHaveLength(2);
   });
 
-  it("hangs what runs at the same time on the next string", () => {
-    expect(lanes([session(at(9), at(12), 1), session(at(10), at(11), 2)])).toEqual([[9, 0], [10, 1]]);
-    expect(lanes([session(at(9), at(12), 1), session(at(11, 59), at(13), 1)])).toEqual([[9, 0], [11, 1]]);
-  });
-
-  it("hangs focus first, then breaks, then calendar events", () => {
-    expect(lanes([rest(at(9), at(10)), session(at(9, 30), at(12), 1)], [event(at(9), at(11))])).toEqual([[9, 0], [9, 1], [9, 2]]);
-    const kinds = stringsOf([rest(at(9), at(10)), session(at(9, 30), at(12), 1)], [event(at(9), at(11))]);
-    expect(kinds.map((x) => ("event" in x ? "event" : x.session.kind))).toEqual(["focus", "break", "event"]);
+  it("counts time at the same time once in the beads", () => {
+    expect(strings([task("A", at(9), at(10, 30)), task("B", at(10), at(11))])).toEqual(["09:00 to 11:00: 30 30 30 30"]);
+    // Two hours by the clock, with an hour and a half of focus in them.
+    expect(strings([task("A", at(9), at(11), { focusedMs: 60 * MIN }), task("B", at(10), at(11), { focusedMs: 30 * MIN })])).toEqual(["09:00 to 11:00: 30 30 30"]);
   });
 
   it("covers a paused session's whole time, with beads for its focus alone", () => {
-    const [x] = stringsOf([session(at(9), at(11, 30), 1, { focusedMs: 90 * MIN })], []);
-    expect([x.start, x.end]).toEqual([at(9), at(11, 30)]);
-    expect("beads" in x && x.beads).toEqual([30, 30, 30]);
+    expect(strings([task("A", at(9), at(11, 30), { focusedMs: 90 * MIN })])).toEqual(["09:00 to 11:30: 30 30 30"]);
+  });
+
+  it("stripes a session inside a longer one, which keeps the fill all along", () => {
+    expect(drawn([task("B", at(10), at(11)), task("A", at(9), at(12))])).toEqual(["A 09:00 to 12:00, A", "B 10:00 to 11:00, A B"]);
+  });
+
+  it("puts the longer one first when two start together", () => {
+    expect(drawn([task("A", at(9), at(10)), task("B", at(9), at(11))])).toEqual(["A 09:00 to 10:00, B A", "B 09:00 to 11:00, B"]);
+    expect(bands([task("A", at(9), at(10)), task("B", at(9), at(11))])).toEqual([
+      ["B", "09:00 to 10:00, 1 of 2", "10:00 to 11:00, 1 of 1"],
+      ["A", "09:00 to 10:00, 2 of 2"],
+    ]);
+  });
+
+  it("cuts the stripes where another one starts or ends, and hands the fill on when the first one ends", () => {
+    expect(drawn([task("A", at(9), at(11)), task("B", at(9, 30), at(12)), task("C", at(10), at(11, 30))])).toEqual([
+      "A 09:00 to 11:00, A",
+      "B 09:30 to 10:00, A B",
+      "B 10:00 to 11:00, A B C",
+      "B 11:00 to 12:00, B",
+      "C 10:00 to 11:00, A B C",
+      "C 11:00 to 11:30, B C",
+    ]);
+  });
+
+  it("stripes a break beside focus, and leaves it its line for the rest", () => {
+    expect(drawn([rest(at(9, 30), at(10, 15)), task("A", at(9), at(10))])).toEqual(["A 09:00 to 10:00, A", "break 09:30 to 10:00, A break", "break 10:00 to 10:15, break"]);
+    expect(drawn([rest(at(9), at(10)), task("A", at(9, 20), at(9, 40))])).toEqual([
+      "A 09:20 to 09:40, A",
+      "break 09:00 to 09:20, break",
+      "break 09:20 to 09:40, A break",
+      "break 09:40 to 10:00, break",
+    ]);
+    // It cuts the stripes of the others too.
+    expect(drawn([task("A", at(9), at(11)), task("B", at(9), at(10)), rest(at(9, 30), at(10))])).toContain("B 09:30 to 10:00, A B break");
+  });
+
+  it("gives a break no line when all of it, but for some seconds, runs beside focus", () => {
+    expect(drawn([task("A", at(9), at(11)), rest(at(10), at(10, 30))])).toEqual(["A 09:00 to 11:00, A", "break 10:00 to 10:30, A break"]);
+    expect(drawn([task("A", at(9), at(11)), rest(at(10), at(11) + 30_000)])).toEqual(["A 09:00 to 11:00, A", "break 10:00 to 11:00, A break"]);
+  });
+
+  it("hangs a break's stripe on the string of the task beside it", () => {
+    const [, pause] = stringsOf([task("A", at(9), at(11)), rest(at(10), at(10, 30))], []);
+    expect("paint" in pause && pause.paint.map((p) => `${times(p.string)}: ${p.string.beads.join(" ")}`)).toEqual(["09:00 to 11:00: 30 30 30 30"]);
+  });
+
+  it("draws a break without focus beside it whole, one of some seconds too", () => {
+    const line = (end: number) => stringsOf([task("A", at(9), at(10)), rest(at(10), end)], []).flatMap((x) => ("event" in x || x.session.kind === "focus" ? [] : x.paint));
+    expect(line(at(10, 30)).map((p) => p.string)).toEqual([{ start: at(10), end: at(10, 30), beads: [30] }]);
+    expect(line(at(10) + 30_000).map((p) => p.string)).toEqual([{ start: at(10), end: at(10) + 30_000, beads: [0.5] }]);
+  });
+
+  it("doesn't cut a string for a calendar event", () => {
+    const list = [task("A", at(9), at(11)), task("B", at(10), at(11))];
+    expect(drawn(list, [event(at(9, 30), at(10, 30))])).toEqual(["A 09:00 to 11:00, A", "B 10:00 to 11:00, A B"]);
+  });
+
+  it("gives everything at the same time a band: focus, then breaks, then calendar events", () => {
+    expect(bands([task("B", at(10), at(11)), task("A", at(9), at(12))], [event(at(10, 30), at(11, 30))])).toEqual([
+      ["A", "09:00 to 10:00, 1 of 1", "10:00 to 10:30, 1 of 2", "10:30 to 11:00, 1 of 3", "11:00 to 11:30, 1 of 2", "11:30 to 12:00, 1 of 1"],
+      ["B", "10:00 to 10:30, 2 of 2", "10:30 to 11:00, 2 of 3"],
+      ["event", "10:30 to 11:00, 3 of 3", "11:00 to 11:30, 2 of 2"],
+    ]);
+    expect(bands([rest(at(9), at(10)), task("A", at(9, 30), at(10))], [event(at(9), at(10))])).toEqual([
+      ["A", "09:30 to 10:00, 1 of 3"],
+      ["break", "09:00 to 09:30, 1 of 2", "09:30 to 10:00, 2 of 3"],
+      ["event", "09:00 to 09:30, 2 of 2", "09:30 to 10:00, 3 of 3"],
+    ]);
+  });
+
+  it("keeps a band for an event without length", () => {
+    expect(bands([], [event(at(9), at(9))])).toEqual([["event", "09:00 to 09:00, 1 of 1"]]);
+  });
+
+  it("puts calendar events by start, the longer one first when two start together", () => {
+    expect(bands([], [event(at(10), at(10, 30)), event(at(10), at(12)), event(at(9), at(9, 30))])).toEqual([
+      ["event", "09:00 to 09:30, 1 of 1"],
+      ["event", "10:00 to 10:30, 1 of 2", "10:30 to 12:00, 1 of 1"],
+      ["event", "10:00 to 10:30, 2 of 2"],
+    ]);
+  });
+
+  it("knows an event beside a task or a break, and not beside another event", () => {
+    const beside = (sessions: SessionRecord[], events: TimedEvent[]) => stringsOf(sessions, events).flatMap((x) => ("event" in x ? [x.beside] : []));
+    const call = event(at(10), at(11));
+    expect(beside([task("A", at(9), at(10, 1))], [call])).toEqual([true]);
+    expect(beside([rest(at(10, 30), at(10, 40))], [call])).toEqual([true]);
+    expect(beside([task("A", at(9), at(10) + 30_000)], [call])).toEqual([false]);
+    expect(beside([], [call, event(at(10), at(11))])).toEqual([false, false]);
+  });
+
+  it("names an event in its longest part with nothing on it, from 45 minutes on", () => {
+    const named = (sessions: SessionRecord[], events: TimedEvent[]) => stringsOf(sessions, events).flatMap((x) => ("event" in x ? [x.name && times(x.name)] : []));
+    expect(named([], [event(at(9), at(9, 45))])).toEqual(["09:00 to 09:45"]);
+    expect(named([], [event(at(9), at(9, 44))])).toEqual([undefined]);
+    expect(named([task("A", at(10), at(10, 15))], [event(at(9), at(13))])).toEqual(["10:15 to 13:00"]);
+    expect(named([task("A", at(12), at(12, 15))], [event(at(9), at(13))])).toEqual(["09:00 to 12:00"]);
+    expect(named([task("A", at(9), at(10))], [event(at(9, 30), at(10, 44))])).toEqual([undefined]);
+    // An event on top of another keeps its name, and the one under it has what is left.
+    expect(named([], [event(at(9), at(11)), event(at(10), at(11))])).toEqual(["09:00 to 10:00", "10:00 to 11:00"]);
+    expect(named([], [event(at(9), at(10)), event(at(9), at(10))])).toEqual([undefined, "09:00 to 10:00"]);
+    expect(named([], [event(at(9), at(12)), event(at(9, 30), at(10))])).toEqual(["10:00 to 12:00", undefined]);
+    expect(named([task("A", at(9), at(10))], [event(at(9), at(11)), event(at(9), at(11))])).toEqual([undefined, "10:00 to 11:00"]);
+  });
+});
+
+describe("a category's tones", () => {
+  const [a, b, other, c] = [session(at(9), at(12), 1), session(at(9, 10), at(11), 1), session(at(9, 20), at(11), 2), session(at(9, 30), at(11), 1)];
+  const on = [a, b, other, c];
+
+  it("counts the sessions of the same category before it", () => {
+    expect(on.map((s) => toneOf(s, on, () => false))).toEqual([0, 1, 0, 2]);
+  });
+
+  it("starts again for the ones that are lit, and for the faded ones", () => {
+    expect(on.map((s) => toneOf(s, on, (x) => x === b))).toEqual([0, 0, 0, 1]);
+    expect(on.map((s) => toneOf(s, on, (x) => x === c))).toEqual([0, 1, 0, 0]);
+    expect(on.map((s) => toneOf(s, on, (x) => x === b || x === c))).toEqual([0, 0, 0, 1]);
   });
 });
 

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { categoryLook, dayTime, focusTime, shortDuration, taskOf, type Picked, type Range } from "../analytics";
-import { boardHours, eventsOn, stringsOf, type OnString } from "../beads";
+import { boardHours, eventsOn, stringsOf, toneOf, type OnString, type Paint } from "../beads";
+import { tone } from "../colors";
 import { startOfDay, timeRange, weekDays } from "../dates";
 import { eventKey, type CalendarEvent } from "../google";
 import { capitalize, formatDate, t } from "../i18n";
@@ -25,7 +26,7 @@ type Props = {
   onEvent(e: CalendarEvent): void;
 };
 
-/** The week as strings of beads: a row per day, each thing placed by the clock, and what is picked lit up. */
+/** The week as strings of beads: a row per day, each thing placed by the clock, striped where it runs beside another, and what is picked lit up. */
 export function WeekBoard({ range, now, sessions, shown, byId, events, picked, onPick, onDay, onEvent }: Props) {
   const text = t().analytics;
   const today = startOfDay(now);
@@ -47,24 +48,44 @@ export function WeekBoard({ range, now, sessions, shown, byId, events, picked, o
   const halves = Array.from({ length: (to - from) * 2 }, (_, i) => from + 0.25 + i / 2);
 
   const onePicked = picked.session !== undefined || picked.task !== undefined;
+  const isPicked = (s: SessionRecord) => (picked.session !== undefined ? s.id === picked.session : taskOf(s, byId).key === picked.task);
 
   const run = (x: OnString, day: number) => {
-    const left = along((x.start - day) / (60 * MIN));
-    const width = along((x.end - day) / (60 * MIN)) - left;
-    const style = { left: `${left}%`, width: `${width}%`, "--lane": x.lane };
-    const side = `${x.lane > 0 ? " low" : ""}${left >= 52 ? " late" : ""}`;
+    const at = (ms: number) => along((ms - day) / (60 * MIN));
+    const left = at(x.start);
+    const style = { left: `${left}%`, width: `${at(x.end) - left}%` };
+    /** Some minutes' place in the button, by the width of the board: % of a short one is too coarse for a long string. */
+    const place = (p: { start: number; end: number }) => ({ left: `${at(p.start) - left}cqw`, width: `${at(p.end) - at(p.start)}cqw` });
+    const late = left >= 52 ? " late" : "";
+    const bands = (
+      <span>
+        {x.bands.map(({ nth, of, ...p }) => (
+          <span
+            key={p.start}
+            className={`run-band${nth === 0 ? " top" : ""}${nth === of - 1 ? " bottom" : ""}`}
+            style={{ ...place(p), top: `${(nth / of) * 100}%`, height: `${100 / of}%` }}
+          />
+        ))}
+      </span>
+    );
     if ("event" in x) {
       const e = x.event;
       const when = timeRange(e.start, e.end);
       return (
         <button
           key={eventKey(e)}
-          className={`run run-event${side}${onePicked ? " faded" : ""}`}
+          className={`run run-event${late}${onePicked ? " faded" : ""}`}
           style={{ ...style, "--event": e.color } as CSSProperties}
           aria-label={`${e.title}, ${when}`}
           onClick={() => onEvent(e)}
         >
-          {x.end - x.start >= 45 * MIN && <span className="run-name">{e.title}</span>}
+          <span className={x.beside ? "event-box beside" : "event-box"} />
+          {x.name && (
+            <span className="run-name" style={place(x.name)}>
+              {e.title}
+            </span>
+          )}
+          {bands}
           <BoardTip name={e.title} detail={when} />
         </button>
       );
@@ -73,29 +94,50 @@ export function WeekBoard({ range, now, sessions, shown, byId, events, picked, o
     const isBreak = s.kind === "break";
     const { key, name } = taskOf(s, byId);
     const when = timeRange(s.startedAt, s.endedAt);
-    const clock = (s.endedAt - s.startedAt) / MIN;
-    const on = picked.session !== undefined ? s.id === picked.session : key === picked.task;
+    const on = isPicked(s);
     const dim = onePicked && !on;
-    const middle = left + width / 2;
-    const paint = dim ? "cat dim" : "cat";
+    const middle = at((x.start + x.end) / 2);
+    const cat = dim ? "cat dim" : "cat";
+    const largest = Math.max(...x.paint.flatMap((p) => p.string.beads));
+
+    const draw = ({ start, end, on: among, string }: Paint) => {
+      const nth = among.indexOf(s);
+      const color = isBreak ? "var(--matcha)" : tone(categoryLook(s.categoryId, byId).color, toneOf(s, among, isPicked));
+      /** How much to cut off an end of the string. Its own ends stay whole, as a small bead is wider than its minutes. */
+      const cut = (ms: number) => (ms > 0 ? `${(ms / (string.end - string.start)) * 100}%` : "-5px");
+      // A fill starts a little early where it takes over from another one, so no seam shows between them.
+      const paintStart = nth === 0 && start > string.start ? start - 0.4 * MIN : start;
+      const clipPath = `inset(-5px ${cut(string.end - end)} -5px ${cut(paintStart - string.start)})`;
+      return (
+        <span
+          key={start}
+          className={nth > 0 ? "paint stripes" : "paint"}
+          style={{ ...place(string), clipPath, "--nth": nth, "--of": among.length } as CSSProperties}
+        >
+          {isBreak && nth === 0 ? (
+            <span className="string pause" style={{ "--bead": Math.min(1, string.beads[0] / 30) } as CSSProperties} aria-hidden="true">
+              <span className={`join ${cat}`} />
+              <span className={`bead ${cat}`}>{string.beads[0] >= 15 && <CoffeeIcon />}</span>
+            </span>
+          ) : (
+            <Beads beads={string.beads} full={30} color={color} dim={dim} />
+          )}
+        </span>
+      );
+    };
+
     return (
       <button
         key={s.id}
-        className={`run${side}${clock < 15 ? " small" : ""}`}
-        style={{ ...style, "--bead": Math.min(1, (isBreak ? clock : s.focusedMs / MIN) / 30) } as CSSProperties}
+        className={`run${isBreak ? " run-break" : ""}${late}${x.end - x.start < 15 * MIN ? " small" : ""}`}
+        style={{ ...style, "--bead": Math.min(1, largest / 30) } as CSSProperties}
         aria-label={`${name}, ${when}`}
         aria-pressed={on}
         onClick={() => onPick(on ? {} : isBreak ? { session: s.id } : { task: key })}
       >
+        {x.paint.map(draw)}
         <span className="pick-ring" aria-hidden="true" />
-        {isBreak ? (
-          <span className="string pause" aria-hidden="true">
-            <span className={`join ${paint}`} />
-            <span className={`bead ${paint}`}>{clock >= 15 && <CoffeeIcon />}</span>
-          </span>
-        ) : (
-          <Beads beads={x.beads} full={30} color={categoryLook(s.categoryId, byId).color} dim={dim} />
-        )}
+        {bands}
         {on && <span className={`run-time${middle < 5 ? " first" : middle > 95 ? " last" : ""}`}>{when}</span>}
         <BoardTip name={isBreak ? `${name} ${shortDuration(s.focusedMs)}` : name} detail={when} />
       </button>
@@ -120,10 +162,7 @@ export function WeekBoard({ range, now, sessions, shown, byId, events, picked, o
         if (i > 4 && !worked && timed.length === 0) return null;
         const name = `${capitalize(formatDate(day, { weekday: "long" }))} ${new Date(day).getDate()}`;
         const strings = stringsOf(list, timed);
-        const lanes = Math.max(1, ...strings.map((x) => x.lane + 1));
         const nowAlong = along((now - day) / (60 * MIN));
-        // The picked times of a lower string hang under it, so a task there needs more room.
-        const room = strings.some((x) => x.lane > 0 && "session" in x) ? 40 : 24;
         const free = (h: number) => !strings.some((x) => (x.start - day) / (60 * MIN) < h + 0.25 && (x.end - day) / (60 * MIN) > h - 0.25);
         return (
           <div key={day} className="board-row">
@@ -136,7 +175,7 @@ export function WeekBoard({ range, now, sessions, shown, byId, events, picked, o
               </strong>
             </button>
             <div className="board-day">
-              <div className="strings" style={{ "--lanes": lanes, "--room": `${room}px` } as CSSProperties}>
+              <div className="strings">
                 {hours.map((h) => (
                   <span key={h} className="hour-line" style={{ left: `${along(h)}%` }} />
                 ))}

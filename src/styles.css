@@ -2157,7 +2157,7 @@ button.ribbon-seg:hover {
 .strings {
   --slot: calc(min(100cqw, 1190px) / var(--slots));
   position: relative;
-  height: calc(var(--slot) * (1.064 * var(--lanes) - 0.06) + var(--room));
+  height: calc(var(--slot) * 1.004 + 24px);
 }
 
 .hour-line,
@@ -2192,28 +2192,57 @@ button.ribbon-seg:hover {
   transform: translateX(-1px);
 }
 
-/* One task, break or calendar event on a string. */
+/* One task, break or calendar event on the line. It has no z-index, so what is in it stacks among everything on the board:
+   events' outlines, fills, stripes, the frame around what is picked, labels. Only its bands can be clicked. */
 .run {
   position: absolute;
-  z-index: 1;
-  top: calc(20px + var(--lane) * 1.064 * var(--slot));
+  top: 20px;
   height: calc(var(--slot) * 0.98);
+  pointer-events: none;
 }
 
-.run.small {
-  z-index: 2;
+.run-band {
+  position: absolute;
+  pointer-events: auto;
 }
 
-.run:hover,
-.run:focus-visible {
-  z-index: 9;
+.run.small .run-band {
+  z-index: 1;
 }
 
 /* Short ones are easier to hit than to see. */
-.run::before {
+.run-band::before {
   content: "";
   position: absolute;
-  inset: 0 -7px;
+  inset: 0;
+}
+
+.run-band:first-child::before {
+  left: -7px;
+}
+
+.run-band:last-child::before {
+  right: -7px;
+}
+
+/* A whole string, cut to the minutes a session fills or stripes. */
+.paint {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+}
+
+/* Everything on at the same time has a stripe in turn, the fill last. */
+.stripes {
+  --stripe: 5px;
+  z-index: 2;
+  mask: repeating-linear-gradient(
+    135deg,
+    transparent 0 calc((var(--nth) - 1) * var(--stripe)),
+    #000 0 calc(var(--nth) * var(--stripe)),
+    transparent 0 calc(var(--of) * var(--stripe))
+  );
 }
 
 .pick-ring {
@@ -2226,6 +2255,10 @@ button.ribbon-seg:hover {
   border-radius: 99px;
   transform: translate(-50%, -50%);
   opacity: 0;
+}
+
+.run .pick-ring {
+  z-index: 3;
 }
 
 .run:hover .pick-ring,
@@ -2274,9 +2307,13 @@ button.ribbon-seg:hover {
   background: var(--fill);
 }
 
+.pause,
+.run-break {
+  --left: 28%;
+}
+
 .pause {
   --cat: var(--matcha);
-  --left: 28%;
   justify-content: center;
 }
 
@@ -2300,33 +2337,58 @@ button.ribbon-seg:hover {
 }
 
 .run-event {
+  display: flex;
+  align-items: center;
+}
+
+.event-box {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--slot) * 0.06);
   height: calc(var(--slot) * 0.86);
-  margin-top: calc(var(--slot) * 0.06);
   padding: 0 3px;
   border: 2px dashed var(--event);
   border-radius: 99px;
   background: color-mix(in srgb, var(--event) 20%, var(--surface));
-  display: flex;
-  align-items: center;
-  justify-content: center;
+}
+
+/* Around the beads it shares time with. */
+.event-box.beside {
+  top: calc(var(--slot) * -0.11);
+  height: calc(var(--slot) * 1.2);
+  border-radius: calc(var(--slot) * 0.36);
+}
+
+.run-event:focus-visible {
+  outline: none;
+}
+
+.run-event:focus-visible .event-box {
+  outline: 3px solid var(--peri-lip);
+  outline-offset: 2px;
+}
+
+.run-name {
+  position: relative;
+  padding: 0 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 800;
 }
 
-.run-event.faded {
+/* Not the button, as its label stays whole. */
+.faded .event-box,
+.faded .run-name {
   opacity: 0.4;
 }
 
-.run-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The clock times of what is picked: over the first string, under the others. */
+/* The clock times of what is picked. */
 .run-time {
   position: absolute;
+  z-index: 3;
   top: -18px;
   left: 50%;
   transform: translateX(-50%);
@@ -2348,10 +2410,6 @@ button.ribbon-seg:hover {
   transform: none;
 }
 
-.run.low .run-time {
-  top: calc(100% + 3px);
-}
-
 /* No room for words on a small board: the times are in the list below. */
 @container (max-width: 640px) {
   .run-name,
@@ -2363,6 +2421,7 @@ button.ribbon-seg:hover {
 .board-tip {
   display: none;
   position: absolute;
+  z-index: 9;
   top: -32px;
   left: -10px;
   max-width: 480px;
@@ -2391,10 +2450,6 @@ button.ribbon-seg:hover {
 .run.late .board-tip {
   left: auto;
   right: -10px;
-}
-
-.run.low .board-tip {
-  top: calc(100% + 6px);
 }
 
 /* A phone has no hover, and a tap would leave the label open. */

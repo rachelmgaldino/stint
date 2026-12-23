@@ -583,11 +583,27 @@
     padding: 6px 3px 9px;
   }
 
-  .run::before {
-    inset: -16px -2px;
+  .run-band:first-child::before {
+    left: -2px;
   }
 
-  .run-event {
+  .run-band:last-child::before {
+    right: -2px;
+  }
+
+  .run-band.top::before {
+    top: -16px;
+  }
+
+  .run-band.bottom::before {
+    bottom: -16px;
+  }
+
+  .stripes {
+    --stripe: 2px;
+  }
+
+  .event-box {
     border-width: 1.5px;
   }
 

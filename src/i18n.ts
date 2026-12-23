@@ -321,7 +321,7 @@ const en = {
     youFocusedSoFar: "you focused so far",
     youFocusedNoWeekend: "you focused, not the empty weekend",
     withCategory: (c: string) => `with ${c}`,
-    beadLegend: "Joined beads are one task, and a gap is where the next one starts. A smaller last bead is the leftover minutes.",
+    beadLegend: "Joined beads are one task, and a gap is where the next one starts. Stripes are tasks at the same time. A smaller last bead is the leftover minutes.",
     beadLegendMonth: "Each string is one category. A smaller last bead is the leftover minutes.",
     pickedTask: (d: string, days: number, sessions: string, share: number, category: string | null) =>
       `${d} over ${days} ${days === 1 ? "day" : "days"}, ${sessions}, ${share}% of ${category ? `${category}'s` : "the"} focus`,
@@ -887,7 +887,7 @@ const ptBR: Strings = {
     youFocusedSoFar: "em que você focou até agora",
     youFocusedNoWeekend: "em que você focou, sem o fim de semana vazio",
     withCategory: (c) => `com ${c}`,
-    beadLegend: "Miçangas juntas são uma tarefa só, e um espaço é onde a próxima começa. Uma última menor são os minutos que sobraram.",
+    beadLegend: "Miçangas juntas são uma tarefa só, e um espaço é onde a próxima começa. Listras são tarefas ao mesmo tempo. Uma última miçanga menor são os minutos que sobraram.",
     beadLegendMonth: "Cada fio é uma categoria. Uma última miçanga menor são os minutos que sobraram.",
     pickedTask: (d, days, sessions, share, category) =>
       `${d} em ${days} ${days === 1 ? "dia" : "dias"}, ${sessions}, ${share}% do foco${category ? ` em ${category}` : ""}`,

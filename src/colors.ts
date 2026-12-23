@@ -9,6 +9,11 @@ export function soft(color: string): string {
   return `color-mix(in oklab, ${color} 60%, #ffffff)`;
 }
 
+/** The colour of a category's `nth` session at the same time: its own for the first, 0, and darker for the others. */
+export function tone(color: string, nth: number): string {
+  return nth === 0 ? color : `color-mix(in oklab, ${color} ${nth === 1 ? 58 : 79}%, var(--on-pastel))`;
+}
+
 /** A "#rrggbb" colour the way Windows stores it: 0x00bbggrr. */
 export function colorRef(hex: string): number {
   const rgb = parseInt(hex.slice(1), 16);
