@@ -290,6 +290,11 @@ export function computeStats(
   };
 }
 
+/** A day's time: "2h33", or "0h" and "–" for a day without any that has come or not. */
+export function dayTime(ms: number, ahead: boolean): string {
+  return ms > 0 ? shortDuration(ms) : ahead ? "–" : "0h";
+}
+
 /** "3h18min", "43min", "0min" as in Session's stats. */
 export function compactDuration(ms: number): string {
   const m = Math.round(ms / 60_000);

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
-import { categoryLook, focusTime, shortDuration, taskOf, type Picked, type Range } from "../analytics";
-import { boardHours, stringsOf, type OnString } from "../beads";
-import { addDays, startOfDay, timeRange, weekDays } from "../dates";
+import { categoryLook, dayTime, focusTime, shortDuration, taskOf, type Picked, type Range } from "../analytics";
+import { boardHours, eventsOn, stringsOf, type OnString } from "../beads";
+import { startOfDay, timeRange, weekDays } from "../dates";
 import { eventKey, type CalendarEvent } from "../google";
 import { capitalize, formatDate, t } from "../i18n";
 import type { Category, SessionRecord } from "../store";
@@ -30,7 +30,6 @@ export function WeekBoard({ range, now, sessions, shown, byId, events, picked, o
   const text = t().analytics;
   const today = startOfDay(now);
   const days = weekDays(range.from).map((day) => {
-    const next = addDays(day, 1);
     const here = (s: SessionRecord) => startOfDay(s.startedAt) === day;
     const list = shown.filter(here);
     return {
@@ -38,10 +37,7 @@ export function WeekBoard({ range, now, sessions, shown, byId, events, picked, o
       list,
       total: focusTime(list.filter((s) => s.kind === "focus")),
       worked: sessions.some((s) => here(s) && s.kind === "focus"),
-      // Cut to the day, so an event past midnight shows on both.
-      events: events
-        .filter((e) => !e.allDay && e.end > day && e.start < next)
-        .map((event) => ({ event, start: Math.max(event.start, day), end: Math.min(event.end, next) })),
+      events: eventsOn(day, events),
     };
   });
   const { from, to } = boardHours([...sessions.map((s) => ({ start: s.startedAt, end: s.endedAt })), ...days.flatMap((d) => d.events)]);
@@ -135,13 +131,9 @@ export function WeekBoard({ range, now, sessions, shown, byId, events, picked, o
               <span>
                 {name} {day === today && <span className="today-tag">{t().timer.today}</span>}
               </span>
-              {time > 0 ? (
-                <strong className={time === best ? "best" : undefined} title={time === best ? text.bestDay : undefined}>
-                  {shortDuration(time)}
-                </strong>
-              ) : (
-                <strong className="muted">{day > today ? "–" : "0h"}</strong>
-              )}
+              <strong className={time === 0 ? "muted" : time === best ? "best" : undefined} title={time > 0 && time === best ? text.bestDay : undefined}>
+                {dayTime(time, day > today)}
+              </strong>
             </button>
             <div className="board-day">
               <div className="strings" style={{ "--lanes": lanes, "--room": `${room}px` } as CSSProperties}>

@@ -1,6 +1,6 @@
 import { focusTime, groupBy, type Stats } from "./analytics";
-import { startOfDay, startOfWeek } from "./dates";
-import type { CalendarEvent } from "./google";
+import { addDays, startOfDay, startOfWeek } from "./dates";
+import { eventLanes, type CalendarEvent } from "./google";
 import type { SessionRecord } from "./store";
 
 const MIN = 60_000;
@@ -72,10 +72,10 @@ export function boardHours(spans: Span[]): { from: number; to: number } {
   };
 }
 
-/** The space after a string of the month, in whole beads. */
+/** The space after a category's string, in whole beads. */
 const GAP = 7 / 60;
 
-/** One category's time on a day of the month, or the lit part of it: how long it is and where it starts on the day's line, in minutes. */
+/** One category's time on a day, or the lit part of it: how long it is and where it starts on the day's line, in minutes. */
 export type DayString = { category: number | null; start: number; min: number; lit: boolean };
 
 /**
@@ -98,13 +98,58 @@ export function dayStrings(focus: SessionRecord[], order: (number | null)[], ful
   return strings;
 }
 
-/** How many whole beads wide every day of the month is: enough for the longest one, and for 8 hours. */
-export function monthSlots(days: DayString[][], full: number): number {
+/** How many whole beads wide every day of a month or a week is: enough for the longest one, and for 8 hours. */
+export function daySlots(days: DayString[][], full: number): number {
   const ends = days.flatMap((strings) => strings.map((x) => x.start + x.min + GAP * full));
   return Math.ceil(Math.max(8 * 60, ...ends) / full);
+}
+
+/** The calendar events with a time of day that touch a day, cut to it, so one past midnight shows on both. */
+export function eventsOn(day: number, events: CalendarEvent[]): TimedEvent[] {
+  const next = addDays(day, 1);
+  return events
+    .filter((e) => !e.allDay && e.end > day && e.start < next)
+    .map((event) => ({ event, start: Math.max(event.start, day), end: Math.min(event.end, next) }));
 }
 
 /** The month's days by calendar week, cut at its edges, with each week's focus time. */
 export function monthWeeks(perDay: Stats["perDay"]): { days: Stats["perDay"]; ms: number }[] {
   return [...groupBy(perDay, (d) => startOfWeek(d.day)).values()].map((days) => ({ days, ms: days.reduce((a, d) => a + d.ms, 0) }));
+}
+
+/** Something in the day's story, and which of the strings beside each other it hangs on. */
+export type InStory = Span & { lane: number } & ({ session: SessionRecord } | { event: CalendarEvent });
+
+/** A row of the day's story: free time, the time it is now, or what ran at the same time, on as many strings as that needs. */
+export type StoryRow = (Span & { kind: "free" }) | { kind: "now" } | { kind: "things"; lanes: number; things: InStory[] };
+
+/**
+ * A day from top to bottom, with its free time from half an hour on. `now` is
+ * null on any day but today, where only what is left of the free time counts.
+ * Under a filter none is told: hidden work could be there.
+ */
+export function dayStory(sessions: SessionRecord[], events: TimedEvent[], now: number | null, filtered: boolean): StoryRow[] {
+  const all = [...sessions.map((session) => ({ start: session.startedAt, end: session.endedAt, session })), ...events];
+  const rows: StoryRow[] = [];
+  let things: InStory[] = [];
+  let reached = -Infinity;
+  let waiting = now !== null && all.length > 0;
+  // Ends count a minute early: times are saved to the minute in places, and a crossing of less still follows.
+  for (const { event: x, lane, lanes } of eventLanes(all.map((thing) => ({ start: thing.start, end: thing.end - MIN, thing })))) {
+    if (x.start >= reached - MIN) {
+      const ahead = now !== null && x.start > now;
+      if (ahead && waiting) {
+        rows.push({ kind: "now" });
+        waiting = false;
+      }
+      const start = ahead ? Math.max(reached, now) : reached;
+      if (!filtered && reached > -Infinity && x.start - start >= 30 * MIN) rows.push({ kind: "free", start, end: x.start });
+      things = [];
+      rows.push({ kind: "things", lanes, things });
+    }
+    things.push({ ...x.thing, lane });
+    reached = Math.max(reached, x.thing.end);
+  }
+  if (waiting) rows.push({ kind: "now" });
+  return rows;
 }

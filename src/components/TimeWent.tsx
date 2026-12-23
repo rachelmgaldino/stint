@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { shortDuration, type CategoryRow, type Filter, type RangeKind } from "../analytics";
 import { t } from "../i18n";
 import { Dot } from "./Beads";
@@ -16,10 +16,12 @@ type Props = {
   /** Time that ran together with something else, or with the filtered category itself, which is counted once. */
   twice: number;
   onPick(task: string): void;
+  /** Takes the place of the hint beside the title. */
+  children?: ReactNode;
 };
 
 /** The period's focus by category on one bar, and each category's tasks. */
-export function TimeWent({ rows, kind, filter, picked, twice, onPick }: Props) {
+export function TimeWent({ rows, kind, filter, picked, twice, onPick, children }: Props) {
   const [open, setOpen] = useState<CategoryRow["key"][]>([]);
   const text = t().analytics;
   const any = rows.some((c) => c.tasks.length > 0);
@@ -31,12 +33,12 @@ export function TimeWent({ rows, kind, filter, picked, twice, onPick }: Props) {
     <section className="card time-went" aria-label={text.whereTimeWent}>
       <div className="card-head">
         <h2>{text.whereTimeWent}</h2>
-        {any && <span className="muted small strong">{text.pickTask}</span>}
+        {any && (children ?? <span className="muted small strong">{text.pickTask}</span>)}
       </div>
       {!any && (
         <div className="entries-empty">
           <Pip mood="asleep" size={72} />
-          <p>{text.noSessions}</p>
+          <p>{kind === "day" ? text.noSessionsOnDay : text.noSessions}</p>
         </div>
       )}
       {any && rows.length > 1 && (

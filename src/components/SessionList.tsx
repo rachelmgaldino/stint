@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { categoryLook, groupBy, shortDuration, taskOf } from "../analytics";
 import { longDay, startOfDay, timeRange } from "../dates";
 import { t } from "../i18n";
@@ -23,6 +23,57 @@ type Props = {
   onOpen(s: SessionRecord): void;
   onAdd(): void;
 };
+
+type EntryProps = {
+  session: SessionRecord;
+  byId: Map<number, Category>;
+  picked: boolean;
+  /** Something else is lit up. */
+  dim?: boolean;
+  onPick(): void;
+  onOpen(s: SessionRecord): void;
+  /** Goes before the times. */
+  children?: ReactNode;
+};
+
+/** A session or break: its name, times, category, how it felt and note, and "Edit session" while it is picked. */
+export function Entry({ session: s, byId, picked, dim, onPick, onOpen, children }: EntryProps) {
+  const isBreak = s.kind === "break";
+  const c = categoryLook(s.categoryId, byId);
+  const extra = isBreak ? [] : [s.categoryId !== null && c.name, s.rating > 0 && t().ratings[s.rating]].filter(Boolean);
+  return (
+    <div className={`entry${picked ? " picked" : ""}${dim ? " muted" : ""}`}>
+      <button className="entry-pick" aria-pressed={picked} onClick={onPick}>
+        <span className="entry-top">
+          <span className="entry-title">
+            {isBreak ? <CoffeeIcon /> : <Dot color={c.color} dim={dim} />}
+            {taskOf(s, byId).name}
+          </span>
+          <span className="entry-len">{shortDuration(s.focusedMs)}</span>
+        </span>
+        <span className="entry-when">
+          {children}
+          {timeRange(s.startedAt, s.endedAt)}
+          {extra.length > 0 && (
+            <>
+              {" ·"}
+              <span>
+                {extra.join(" · ")}
+                {s.rating > 0 && <RatingFace value={s.rating} size={18} />}
+              </span>
+            </>
+          )}
+        </span>
+        {s.reflection && <span className="entry-note">{s.reflection}</span>}
+      </button>
+      {picked && (
+        <button className="chip-button" onClick={() => onOpen(s)}>
+          {t().analytics.editSession}
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** The period's sessions and breaks, newest day first. */
 export function SessionList({ sessions, total, byId, picked, phone, onPick, onOpen, onAdd }: Props) {
@@ -60,36 +111,9 @@ export function SessionList({ sessions, total, byId, picked, phone, onPick, onOp
         {[...days].map(([day, items]) => (
           <div key={day} className="entry-day">
             <h3>{longDay(day)}</h3>
-            {items.map((s) => {
-              const isBreak = s.kind === "break";
-              const c = categoryLook(s.categoryId, byId);
-              const extra = isBreak ? [] : [s.categoryId !== null && c.name, s.rating > 0 && t().ratings[s.rating]].filter(Boolean);
-              const on = s.id === picked;
-              return (
-                <div key={s.id} className={on ? "entry picked" : "entry"}>
-                  <button className="entry-pick" aria-pressed={on} onClick={() => onPick(s.id)}>
-                    <span className="entry-top">
-                      <span className="entry-title">
-                        {isBreak ? <CoffeeIcon /> : <Dot color={c.color} />}
-                        {taskOf(s, byId).name}
-                      </span>
-                      <span className="entry-len">{shortDuration(s.focusedMs)}</span>
-                    </span>
-                    <span className="entry-when">
-                      {timeRange(s.startedAt, s.endedAt)}
-                      {extra.length > 0 && ` · ${extra.join(" · ")}`}
-                      {!isBreak && s.rating > 0 && <RatingFace value={s.rating} size={18} />}
-                    </span>
-                    {s.reflection && <span className="entry-note">{s.reflection}</span>}
-                  </button>
-                  {on && (
-                    <button className="chip-button" onClick={() => onOpen(s)}>
-                      {text.editSession}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+            {items.map((s) => (
+              <Entry key={s.id} session={s} byId={byId} picked={s.id === picked} onPick={() => onPick(s.id)} onOpen={onOpen} />
+            ))}
           </div>
         ))}
       </div>

@@ -3,6 +3,7 @@ import {
   averageDay,
   categoryLook,
   computeStats,
+  dayTime,
   focusTime,
   nextRange,
   percentChange,
@@ -22,9 +23,10 @@ import type { Category, SessionRecord } from "../store";
 import { CalendarIcon, ChevronLeft, ChevronRight, CoffeeIcon } from "./icons";
 import { countable, type CalendarEvent } from "../google";
 import { capitalize, formatDate, locale, t } from "../i18n";
+import { tasksSummary } from "../report";
 import { Dot } from "./Beads";
 import { BoardFoot } from "./BoardFoot";
-import { DayAnalytics } from "./DayAnalytics";
+import { CopyButton, DayAnalytics } from "./DayAnalytics";
 import { MonthBoard } from "./MonthBoard";
 import { SessionList } from "./SessionList";
 import { TimeWent } from "./TimeWent";
@@ -32,14 +34,13 @@ import { WeekBoard } from "./WeekBoard";
 
 type Props = {
   range: Range;
-  /** Sessions in the range and in the period before it, for the change figures. */
+  /** Sessions in the range and in the period before it, for the change figures: for a day, the week before. */
   sessions: SessionRecord[];
   previous: SessionRecord[];
   week: SessionRecord[];
   categories: Category[];
   now: number;
-  dailyGoal: number;
-  /** Google Calendar events in the range, without the ones already made into sessions. */
+  /** Google Calendar events of the week that is open, or of the open day's week, without the ones already made into sessions. */
   events: CalendarEvent[];
   onRange(r: Range): void;
   onOpen(s: SessionRecord): void;
@@ -51,13 +52,10 @@ type Props = {
   onAdd(): void;
 };
 
-/** "Today", "Saturday 17 October", "12 to 18 October" or "October 2026". */
-function periodLabel(r: Range, now: number): string {
+/** "Saturday 17 October", "12 to 18 October" or "October 2026". */
+function periodLabel(r: Range): string {
   const text = t().analytics;
-  if (r.kind === "day") {
-    if (r.from === startOfDay(now)) return text.today;
-    return longDay(r.from);
-  }
+  if (r.kind === "day") return longDay(r.from);
   if (r.kind === "week") {
     const a = new Date(r.from);
     const b = new Date(r.to - 1);
@@ -74,10 +72,11 @@ const monthBefore = (r: Range) => formatDate(previousRange(r).from, { month: "lo
 /** "the week before" or "in October". */
 const periodBefore = (r: Range) => (r.kind === "month" ? t().analytics.inMonth(monthBefore(r)) : t().analytics.weekBefore);
 
-/** "from 32h40 the week before", or "43h33 the whole week before" while the period is still going. */
+/** "from 32h40 the week before", or "43h33 the whole week before" while the period is still going. A day compares with an average one. */
 function comparison(r: Range, now: number, before: number, focused: boolean): string {
   const text = t().analytics;
   const time = shortDuration(before);
+  if (r.kind === "day") return !before ? "" : now >= r.to && focused ? text.fromAverageDay(time) : text.wasAverageDay(time);
   if (now < r.to) return before ? `${time} ${r.kind === "month" ? text.inWholeMonth(monthBefore(r)) : text.wholeWeekBefore}` : "";
   const when = periodBefore(r);
   if (!focused) return before ? `${time} ${when}` : "";
@@ -108,7 +107,7 @@ function Change({ value }: { value: number | null }) {
   );
 }
 
-export function AnalyticsView({ range, sessions, previous, week, categories, now, dailyGoal, events, onRange, onOpen, onEvent, onCountEvent, onCountEvents, onAdd }: Props) {
+export function AnalyticsView({ range, sessions, previous, week, categories, now, events, onRange, onOpen, onEvent, onCountEvent, onCountEvents, onAdd }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [picked, setPicked] = useState<Picked>({});
   const text = t().analytics;
@@ -147,18 +146,34 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
   const focus = shown.filter((s) => s.kind === "focus");
   const focusBefore = previous.filter(matches(filter)).filter((s) => s.kind === "focus");
   const total = add(focus);
-  const totalBefore = add(focusBefore);
-  const focused = all.categories.length > 0;
+  const totalBefore = range.kind === "day" ? averageDay(focusBefore) ?? 0 : add(focusBefore);
+  // Without the filtered category a week or a month is down 100%, while a day only says what an average one was.
+  const focused = range.kind === "day" ? total > 0 : all.categories.length > 0;
   const over = now >= range.to;
+  const dayAhead = range.kind === "day" && range.from > now;
   const toCount = events.filter((e) => countable(e, now));
   const listed = shown.filter(
     (s) => (pick.task === undefined || taskOf(s, byId).key === pick.task) && (pick.day === undefined || startOfDay(s.startedAt) === pick.day),
   );
 
+  const went = (
+    <TimeWent
+      key={range.from}
+      rows={spent}
+      kind={range.kind}
+      filter={filter}
+      picked={pick.task}
+      twice={stats.twice}
+      onPick={(task) => setPicked(pick.task === task ? {} : { task })}
+    >
+      {range.kind === "day" ? <CopyButton title={text.copyTasks} text={() => tasksSummary(range.from, stats.categories.flatMap((c) => c.tasks), total)} /> : undefined}
+    </TimeWent>
+  );
+
   return (
-    <main className={`analytics ${range.kind}-range`}>
+    <main className="analytics">
       <div className="page-head">
-        <h1>{periodLabel(range, now)}</h1>
+        <h1>{periodLabel(range)}</h1>
         <div className="period-nav">
           <button
             className="round-button today-button"
@@ -187,28 +202,10 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
         </div>
       </div>
 
-      {range.kind === "day" ? (
-        <DayAnalytics
-          day={range.from}
-          sessions={shown}
-          week={week.filter(matches(filter))}
-          stats={stats}
-          categories={categories}
-          now={now}
-          dailyGoal={dailyGoal}
-          events={events}
-          onDay={(d) => go(rangeFor("day", d))}
-          onOpen={onOpen}
-          onEvent={onEvent}
-          onCountEvent={onCountEvent}
-          onAdd={onAdd}
-        />
-      ) : (
-      <>
       <div className="period-sum">
         <p className="sum-total">
           <span>
-            <strong>{total ? shortDuration(total) : "0h"}</strong> {text.inFocus}
+            <strong>{dayTime(total, dayAhead)}</strong> {text.inFocus}
           </span>
           <span className="muted">
             {over && focused && totalBefore > 0 && <Change value={percentChange(total, totalBefore)} />}{" "}
@@ -225,13 +222,13 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
                 <Dot color={c.color} />
                 {c.name}
                 <strong>{shortDuration(c.ms)}</strong>
-                {over && <Change value={c.change} />}
+                {over && range.kind !== "day" && <Change value={c.change} />}
               </button>
             ))}
           </div>
         )}
-        {/* Hidden, not gone, under a filter, so the page doesn't jump. */}
-        <p className="sum-breaks" style={{ visibility: filter === "all" ? "visible" : "hidden" }}>
+        {/* Hidden, not gone, so the page doesn't jump. */}
+        <p className="sum-breaks" style={{ visibility: filter === "all" && !dayAhead ? "visible" : "hidden" }}>
           <CoffeeIcon />
           {all.focusPerBreak === null ? (
             text.noBreaks
@@ -248,85 +245,102 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
         </p>
       </div>
 
-      <section className="card when-card" aria-label={text.whenYouFocused}>
-        <div className="card-head">
-          <h2>
-            {text.whenYouFocused}
-            <span className="muted small strong">{peakLine(focus)}</span>
-          </h2>
-          {toCount.length > 0 && (
-            <button className="chip-button count-events" onClick={() => onCountEvents(toCount)}>
-              <CalendarIcon />
-              {t().events.countEvents}
-            </button>
-          )}
-        </div>
-        {range.kind === "week" ? (
-          <WeekBoard
-            range={range}
-            now={now}
-            sessions={sessions}
-            shown={shown}
-            byId={byId}
-            events={events}
-            picked={pick}
-            onPick={setPicked}
-            onDay={(d) => go(rangeFor("day", d))}
-            onEvent={onEvent}
-          />
-        ) : (
-          <MonthBoard
-            now={now}
-            sessions={sessions}
-            shown={shown}
-            rows={rows}
-            perDay={stats.perDay}
-            byId={byId}
-            picked={pick}
-            phone={phone}
-            onPick={setPicked}
-            onWeek={(d) => go(rangeFor("week", d))}
-          />
-        )}
-        <BoardFoot
-          range={range}
+      {range.kind === "day" ? (
+        <DayAnalytics
+          day={range.from}
           now={now}
-          before={periodBefore(range)}
-          stats={stats}
-          averageBefore={averageDay(focusBefore)}
-          shown={shown}
-          rows={rows}
-          total={total}
+          week={week}
+          weekShown={week.filter(matches(filter))}
+          sessions={shown}
+          listed={listed}
+          total={sessions.length}
+          events={events}
+          categories={categories}
           byId={byId}
           filter={filter}
           picked={pick}
           onPick={setPicked}
           onDay={(d) => go(rangeFor("day", d))}
-        />
-      </section>
-
-      <div className="went-row">
-        <TimeWent
-          key={range.from}
-          rows={spent}
-          kind={range.kind}
-          filter={filter}
-          picked={pick.task}
-          twice={filter === "all" || range.kind === "month" ? stats.twice : 0}
-          onPick={(task) => setPicked(pick.task === task ? {} : { task })}
-        />
-        <SessionList
-          sessions={listed}
-          total={sessions.length}
-          byId={byId}
-          picked={pick.session}
-          phone={phone}
-          onPick={(session) => setPicked({ ...pick, session: pick.session === session ? undefined : session })}
           onOpen={onOpen}
+          onEvent={onEvent}
+          onCountEvent={onCountEvent}
           onAdd={onAdd}
-        />
-      </div>
-      </>
+        >
+          {went}
+        </DayAnalytics>
+      ) : (
+        <>
+          <section className="card when-card" aria-label={text.whenYouFocused}>
+            <div className="card-head">
+              <h2>
+                {text.whenYouFocused}
+                <span className="muted small strong">{peakLine(focus)}</span>
+              </h2>
+              {toCount.length > 0 && (
+                <button className="chip-button count-events" onClick={() => onCountEvents(toCount)}>
+                  <CalendarIcon />
+                  {t().events.countEvents}
+                </button>
+              )}
+            </div>
+            {range.kind === "week" ? (
+              <WeekBoard
+                range={range}
+                now={now}
+                sessions={sessions}
+                shown={shown}
+                byId={byId}
+                events={events}
+                picked={pick}
+                onPick={setPicked}
+                onDay={(d) => go(rangeFor("day", d))}
+                onEvent={onEvent}
+              />
+            ) : (
+              <MonthBoard
+                now={now}
+                sessions={sessions}
+                shown={shown}
+                rows={rows}
+                perDay={stats.perDay}
+                byId={byId}
+                picked={pick}
+                phone={phone}
+                onPick={setPicked}
+                onWeek={(d) => go(rangeFor("week", d))}
+              />
+            )}
+            <BoardFoot
+              range={range}
+              now={now}
+              before={periodBefore(range)}
+              stats={stats}
+              averageBefore={averageDay(focusBefore)}
+              shown={shown}
+              rows={rows}
+              total={total}
+              byId={byId}
+              filter={filter}
+              picked={pick}
+              onPick={setPicked}
+              onDay={(d) => go(rangeFor("day", d))}
+            />
+          </section>
+
+          <div className="went-row">
+            {went}
+            <SessionList
+              sessions={listed}
+              total={sessions.length}
+              byId={byId}
+              picked={pick.session}
+              phone={phone}
+              onPick={(session) => setPicked({ ...pick, session: pick.session === session ? undefined : session })}
+              onOpen={onOpen}
+              onAdd={onAdd}
+            />
+          </div>
+        </>
       )}
     </main>
   );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { beadsOf, boardHours, dayStrings, monthSlots, monthWeeks, stringsOf, type TimedEvent } from "./beads";
+import { beadsOf, boardHours, dayStory, dayStrings, eventsOn, daySlots, monthWeeks, stringsOf, type TimedEvent } from "./beads";
+import { inputTime } from "./dates";
 import type { SessionRecord } from "./store";
 
 const MIN = 60_000;
@@ -150,15 +151,15 @@ describe("the month board", () => {
     dayStrings(minutes.map((m, i) => session(at(8), at(8, m), i + 1)), minutes.map((_, i) => i + 1), 60);
 
   it("is 8 hours wide with only shorter days", () => {
-    expect(monthSlots([], 60)).toBe(8);
-    expect(monthSlots([day(90), day(200, 100)], 60)).toBe(8);
-    expect(monthSlots([], 120)).toBe(4);
+    expect(daySlots([], 60)).toBe(8);
+    expect(daySlots([day(90), day(200, 100)], 60)).toBe(8);
+    expect(daySlots([], 120)).toBe(4);
   });
 
   it("makes room for the longest day, the gaps between its strings too", () => {
-    expect(monthSlots([day(90), day(620), day(200, 100)], 60)).toBe(11);
+    expect(daySlots([day(90), day(620), day(200, 100)], 60)).toBe(11);
     // 530 minutes and two gaps of 7: a little over nine hours.
-    expect(monthSlots([day(265, 265)], 60)).toBe(10);
+    expect(daySlots([day(265, 265)], 60)).toBe(10);
   });
 
   it("adds up calendar weeks, cut at the month's edges", () => {
@@ -168,5 +169,72 @@ describe("the month board", () => {
     const date = (ms: number) => new Date(ms).getDate();
     expect(weeks.map((w) => [date(w.days[0].day), date(w.days[w.days.length - 1].day)])).toEqual([[1, 1], [2, 8], [9, 15], [16, 22], [23, 29], [30, 30]]);
     expect(weeks.map((w) => w.ms / MIN)).toEqual([1, 35, 84, 133, 182, 30]);
+  });
+});
+
+describe("the day's story", () => {
+  /** Each row in words: what is in it with the string it hangs on, the minutes of free time, or now. */
+  const told = (sessions: SessionRecord[], events: TimedEvent[] = [], now: number | null = null, filtered = false) =>
+    dayStory(sessions, events, now, filtered).map((row) =>
+      row.kind === "things"
+        ? row.things.map((x) => `${inputTime(x.start)} on ${x.lane + 1} of ${row.lanes}`)
+        : row.kind === "free"
+          ? `${(row.end - row.start) / MIN} min free`
+          : "now",
+    );
+  const alone = (time: string) => [`${time} on 1 of 1`];
+
+  it("tells free time from half an hour on", () => {
+    expect(told([session(at(10, 30), at(11), 1), session(at(9), at(10), 1)])).toEqual([alone("09:00"), "30 min free", alone("10:30")]);
+    expect(told([session(at(10, 29), at(11), 1), session(at(9), at(10), 1)])).toEqual([alone("09:00"), alone("10:29")]);
+  });
+
+  it("measures free time from the last thing to end, not the last to start", () => {
+    const list = [session(at(9), at(12), 1), session(at(9, 30), at(10), 2), session(at(12, 40), at(13), 1)];
+    expect(told(list)).toEqual([["09:00 on 1 of 2", "09:30 on 2 of 2"], "40 min free", alone("12:40")]);
+  });
+
+  it("counts only what is left of today's free time, after the line for now", () => {
+    const list = [session(at(13), at(14), 1)];
+    expect(told(list, [event(at(16), at(17))], at(15))).toEqual([alone("13:00"), "now", "60 min free", alone("16:00")]);
+    expect(told(list, [event(at(16), at(17))], at(15, 40))).toEqual([alone("13:00"), "now", alone("16:00")]);
+  });
+
+  it("puts the line for now last when nothing comes after it", () => {
+    expect(told([session(at(9), at(10), 1)], [], at(12))).toEqual([alone("09:00"), "now"]);
+    // An event still running started before now.
+    expect(told([], [event(at(11), at(13))], at(12))).toEqual([alone("11:00"), "now"]);
+    expect(told([], [], at(12))).toEqual([]);
+  });
+
+  it("doesn't call the time before the first thing free", () => {
+    expect(told([], [event(at(16), at(17))], at(8))).toEqual(["now", alone("16:00")]);
+  });
+
+  it("puts two sessions at the same time in one row, each on its string", () => {
+    expect(told([session(at(9, 30), at(10), 2), session(at(9), at(11), 1)])).toEqual([["09:00 on 1 of 2", "09:30 on 2 of 2"]]);
+  });
+
+  it("puts an event during a session beside it", () => {
+    expect(told([session(at(9), at(11), 1)], [event(at(10), at(10, 30))])).toEqual([["09:00 on 1 of 2", "10:00 on 2 of 2"]]);
+  });
+
+  it("tells sessions saved seconds over each other one after the other", () => {
+    expect(told([session(at(9), at(10) + 30_000, 1), session(at(10), at(11), 2)])).toEqual([alone("09:00"), alone("10:00")]);
+  });
+
+  it("tells no free time under a filter, where hidden work could be", () => {
+    expect(told([session(at(9), at(10), 1), session(at(12), at(13), 1)], [], null, true)).toEqual([alone("09:00"), alone("12:00")]);
+  });
+});
+
+describe("a day's calendar events", () => {
+  it("shows one past midnight on both days, cut to each, and leaves out the all-day ones", () => {
+    const { event: call } = event(at(23), at(25));
+    const events = [call, { ...call, id: "holiday", allDay: true }];
+    expect(eventsOn(at(0), events)).toEqual([{ event: call, start: at(23), end: at(24) }]);
+    expect(eventsOn(at(24), events)).toEqual([{ event: call, start: at(24), end: at(25) }]);
+    expect(eventsOn(at(48), events)).toEqual([]);
+    expect(eventsOn(at(24), [event(at(23), at(24)).event])).toEqual([]);
   });
 });
