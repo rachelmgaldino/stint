@@ -13,7 +13,7 @@ type Props = {
   filter: Filter;
   /** The key of the task that is picked. */
   picked?: string;
-  /** Time that ran together with something else, which the period counts once. */
+  /** Time that ran together with something else, or with the filtered category itself, which is counted once. */
   twice: number;
   onPick(task: string): void;
 };
@@ -25,6 +25,7 @@ export function TimeWent({ rows, kind, filter, picked, twice, onPick }: Props) {
   const any = rows.some((c) => c.tasks.length > 0);
   const share = (c: CategoryRow) => `${Math.round(c.ratio * 100)}%`;
   const inFilter = (c: CategoryRow) => filter === "all" || filter === c.key;
+  const time = shortDuration(twice);
 
   return (
     <section className="card time-went" aria-label={text.whereTimeWent}>
@@ -105,7 +106,11 @@ export function TimeWent({ rows, kind, filter, picked, twice, onPick }: Props) {
           })}
         </div>
       )}
-      {Math.round(twice / 60_000) > 0 && <p className="went-twice">{text.ranTogether(shortDuration(twice), kind)}</p>}
+      {Math.round(twice / 60_000) > 0 && (
+        <p className="went-twice">
+          {filter === "all" ? text.ranTogether(time, kind) : text.ranTogetherIn(time, rows.find(inFilter)!.name)}
+        </p>
+      )}
     </section>
   );
 }

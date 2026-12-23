@@ -583,9 +583,32 @@
     margin: 0 -10px 0 0;
   }
 
-  .empty-half {
+  .empty-slot {
     width: 4px;
     height: 4px;
+  }
+
+  /* A phone gets the narrow window's month too: these are the differences. */
+  [data-narrower] .month-board {
+    --bead-min: 4px;
+
+    .month-days {
+      gap: 0 7px;
+    }
+
+    .month-day {
+      width: calc(100% + 6px);
+      margin: 0 -3px;
+      padding: 6px 3px 9px;
+    }
+
+    .month-top strong {
+      font-size: 13px;
+    }
+
+    .month-picked {
+      display: none;
+    }
   }
 
   .run::before {

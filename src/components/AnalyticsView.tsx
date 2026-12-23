@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   averageDay,
   categoryLook,
-  compactDuration,
   computeStats,
   focusTime,
   nextRange,
@@ -18,14 +17,15 @@ import {
   type Range,
   type RangeKind,
 } from "../analytics";
-import { dayLabel, longDay, startOfDay } from "../dates";
+import { longDay, startOfDay } from "../dates";
 import type { Category, SessionRecord } from "../store";
-import { soft } from "../colors";
 import { CalendarIcon, ChevronLeft, ChevronRight, CoffeeIcon } from "./icons";
 import { countable, type CalendarEvent } from "../google";
 import { capitalize, formatDate, locale, t } from "../i18n";
 import { Dot } from "./Beads";
+import { BoardFoot } from "./BoardFoot";
 import { DayAnalytics } from "./DayAnalytics";
+import { MonthBoard } from "./MonthBoard";
 import { SessionList } from "./SessionList";
 import { TimeWent } from "./TimeWent";
 import { WeekBoard } from "./WeekBoard";
@@ -69,13 +69,17 @@ function periodLabel(r: Range, now: number): string {
   return capitalize(formatDate(r.from, { month: "long", year: "numeric" }));
 }
 
+const monthBefore = (r: Range) => formatDate(previousRange(r).from, { month: "long" });
+
+/** "the week before" or "in October". */
+const periodBefore = (r: Range) => (r.kind === "month" ? t().analytics.inMonth(monthBefore(r)) : t().analytics.weekBefore);
+
 /** "from 32h40 the week before", or "43h33 the whole week before" while the period is still going. */
 function comparison(r: Range, now: number, before: number, focused: boolean): string {
   const text = t().analytics;
-  const month = formatDate(previousRange(r).from, { month: "long" });
   const time = shortDuration(before);
-  if (now < r.to) return before ? `${time} ${r.kind === "month" ? text.inWholeMonth(month) : text.wholeWeekBefore}` : "";
-  const when = r.kind === "month" ? text.inMonth(month) : text.weekBefore;
+  if (now < r.to) return before ? `${time} ${r.kind === "month" ? text.inWholeMonth(monthBefore(r)) : text.wholeWeekBefore}` : "";
+  const when = periodBefore(r);
   if (!focused) return before ? `${time} ${when}` : "";
   return before ? text.comparedWith(time, when) : text.nothingLogged(when);
 }
@@ -104,54 +108,19 @@ function Change({ value }: { value: number | null }) {
   );
 }
 
-function DayChart({ perDay, kind, color }: { perDay: { day: number; ms: number }[]; kind: RangeKind; color: string }) {
-  const max = Math.max(...perDay.map((d) => d.ms), 60 * 60_000);
-  // Gridlines every hour, or every 2 hours when the tallest day is long.
-  const step = max > 6 * 3_600_000 ? 2 * 3_600_000 : 3_600_000;
-  const lines = Array.from({ length: Math.floor(max / step) }, (_, i) => (i + 1) * step);
-  return (
-    <div className="day-chart-wrap">
-      <div className="day-chart" role="img" aria-label={t().analytics.perDayChart}>
-        {lines.map((v) => (
-          <div key={v} className="grid-line" style={{ bottom: `${(v / max) * 100}%` }}>
-            <span>{v / 3_600_000}h</span>
-          </div>
-        ))}
-        <div className={kind === "month" ? "bars dense" : "bars"}>
-          {perDay.map((d) => {
-            const date = new Date(d.day);
-            const label =
-              kind === "week" ? capitalize(formatDate(d.day, { weekday: "short" })) : String(date.getDate());
-            return (
-              <div key={d.day} className="bar-slot" tabIndex={0} aria-label={`${dayLabel(d.day)}: ${compactDuration(d.ms)}`}>
-                <div className="bar" style={{ height: `${(d.ms / max) * 100}%`, background: color }} />
-                <div className="bar-tip">
-                  {dayLabel(d.day)}
-                  <strong>{compactDuration(d.ms)}</strong>
-                </div>
-                <span className={kind === "month" && date.getDate() % 5 !== 1 ? "bar-label faint" : "bar-label"}>
-                  {label}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function AnalyticsView({ range, sessions, previous, week, categories, now, dailyGoal, events, onRange, onOpen, onEvent, onCountEvent, onCountEvents, onAdd }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [picked, setPicked] = useState<Picked>({});
   const text = t().analytics;
   const byId = new Map(categories.map((c) => [c.id, c]));
+  const phone = typeof matchMedia === "function" && matchMedia("(max-width: 640px)").matches;
 
   const matches = (f: Filter) => (s: SessionRecord) => f === "all" || (s.kind === "focus" && s.categoryId === f);
   /** What is picked, as far as the list still has it: a filter or an edit can take it away. */
   const pickedIn = (list: SessionRecord[]): Picked => ({
     task: list.some((s) => taskOf(s, byId).key === picked.task) ? picked.task : undefined,
     session: list.some((s) => s.id === picked.session) ? picked.session : undefined,
+    day: picked.day,
   });
   const shown = sessions.filter(matches(filter));
   const pick = pickedIn(shown);
@@ -182,6 +151,9 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
   const focused = all.categories.length > 0;
   const over = now >= range.to;
   const toCount = events.filter((e) => countable(e, now));
+  const listed = shown.filter(
+    (s) => (pick.task === undefined || taskOf(s, byId).key === pick.task) && (pick.day === undefined || startOfDay(s.startedAt) === pick.day),
+  );
 
   return (
     <main className={`analytics ${range.kind}-range`}>
@@ -295,12 +267,7 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
             now={now}
             sessions={sessions}
             shown={shown}
-            rows={rows}
-            total={total}
-            average={stats.average}
-            averageBefore={averageDay(focusBefore)}
             byId={byId}
-            filter={filter}
             events={events}
             picked={pick}
             onPick={setPicked}
@@ -308,12 +275,34 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
             onEvent={onEvent}
           />
         ) : (
-          <DayChart
+          <MonthBoard
+            now={now}
+            sessions={sessions}
+            shown={shown}
+            rows={rows}
             perDay={stats.perDay}
-            kind={range.kind}
-            color={filter === "all" ? soft("#a7aeec") : categoryLook(filter, byId).color}
+            byId={byId}
+            picked={pick}
+            phone={phone}
+            onPick={setPicked}
+            onWeek={(d) => go(rangeFor("week", d))}
           />
         )}
+        <BoardFoot
+          range={range}
+          now={now}
+          before={periodBefore(range)}
+          stats={stats}
+          averageBefore={averageDay(focusBefore)}
+          shown={shown}
+          rows={rows}
+          total={total}
+          byId={byId}
+          filter={filter}
+          picked={pick}
+          onPick={setPicked}
+          onDay={(d) => go(rangeFor("day", d))}
+        />
       </section>
 
       <div className="went-row">
@@ -323,14 +312,15 @@ export function AnalyticsView({ range, sessions, previous, week, categories, now
           kind={range.kind}
           filter={filter}
           picked={pick.task}
-          twice={filter === "all" ? all.twice : 0}
+          twice={filter === "all" || range.kind === "month" ? stats.twice : 0}
           onPick={(task) => setPicked(pick.task === task ? {} : { task })}
         />
         <SessionList
-          sessions={pick.task ? shown.filter((s) => taskOf(s, byId).key === pick.task) : shown}
+          sessions={listed}
           total={sessions.length}
           byId={byId}
           picked={pick.session}
+          phone={phone}
           onPick={(session) => setPicked({ ...pick, session: pick.session === session ? undefined : session })}
           onOpen={onOpen}
           onAdd={onAdd}

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-/** One task's string: its beads, as far apart as its time on the clock, and the line that joins them. `full` is the minutes of a whole bead. */
+/** One string: its beads, as far apart as their time on the board, and the line that joins them. `full` is the minutes of a whole bead. */
 export function Beads({ beads, full, color, dim }: { beads: number[]; full: number; color: string; dim: boolean }) {
   const paint = dim ? "cat dim" : "cat";
   const total = beads.reduce((a, m) => a + m, 0);
@@ -14,6 +14,16 @@ export function Beads({ beads, full, color, dim }: { beads: number[]; full: numb
           <span className={`bead ${paint}`} style={{ "--bead": Math.min(1, m / full) } as CSSProperties} />
         </span>
       ))}
+    </span>
+  );
+}
+
+/** The label over something on a board, on hover or keyboard focus. */
+export function BoardTip({ name, detail }: { name: string; detail: string }) {
+  return (
+    <span className="board-tip">
+      <strong>{name}</strong>
+      <span>{detail}</span>
     </span>
   );
 }
