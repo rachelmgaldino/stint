@@ -129,6 +129,9 @@ export function focusTotal(focus: SessionRecord[], apart: boolean): number {
   return apart ? [...groupBy(focus, (s) => s.categoryId).values()].reduce((a, list) => a + focusTime(list), 0) : focusTime(focus);
 }
 
+/** Whether that total is categories added up, which can be more than the time spent focusing. */
+export const addsUp = (focus: SessionRecord[], apart: boolean) => apart && new Set(focus.map((s) => s.categoryId)).size > 1;
+
 /** A category's time: every session added up or, with categories `apart`, its time at once counted once, so they add up to the total. */
 export const categoryTime = (list: SessionRecord[], apart: boolean) => (apart ? focusTime(list) : sum(list));
 
@@ -235,7 +238,7 @@ export function computeStats(
     average: averageDay(focus, apart),
     twice: added - totalFocus,
     focusChange: percentChange(totalFocus, focusTotal(prevFocus, apart)),
-    focusPerBreak: totalBreak > 0 ? totalFocus / totalBreak : null,
+    focusPerBreak: totalBreak > 0 ? focusTime(focus) / totalBreak : null,
     categories: categoryRows,
     perDay,
   };

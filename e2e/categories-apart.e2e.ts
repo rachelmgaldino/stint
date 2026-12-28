@@ -48,10 +48,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("the switch counts each category in full, stays on, and off brings the numbers back", async ({ page }) => {
-  const shows = async (x: { total: string; word: string; before: string; design: string; shares: string; note: string }) => {
+  const shows = async (x: { total: string; word: string; before: string; design: string; shares: string; note: string; course: string }) => {
     await open(page, "Timer");
     // Tuesday's small bar.
-    await expect(page.locator(".week-bar").nth(1)).toHaveAccessibleName(`Tue 22 Dec: ${x.total}`);
+    const tuesday = page.locator(".week-bar").nth(1);
+    await expect(tuesday).toHaveAccessibleName(`Tue 22 Dec: ${x.total}`);
+    await tuesday.click();
+    await expect(page.locator(".ribbon-sum")).toHaveText(`${x.total} ${x.word}`);
     await open(page, "Analytics");
     await page.getByRole("button", { name: "Week", exact: true }).click();
     await expect(page.locator(".sum-total")).toHaveText(`${x.total} ${x.word} ${x.before} the whole week before`);
@@ -61,6 +64,10 @@ test("the switch counts each category in full, stays on, and off brings the numb
     const went = page.getByRole("region", { name: "Where the time went" });
     await expect(went.getByRole("img")).toHaveAccessibleName(x.shares);
     await expect(went.locator(".went-twice")).toHaveText(x.note);
+    const course = went.getByRole("button", { name: /Go course/ });
+    await course.click();
+    await expect(page.locator(".board-foot")).toContainText(x.course);
+    await course.click();
   };
   const off = {
     total: "4h",
@@ -69,6 +76,7 @@ test("the switch counts each category in full, stays on, and off brings the numb
     design: "4h",
     shares: "Design 67%, Study 33%",
     note: "2h ran at the same time as something else, so the week counts it once.",
+    course: "2h over 1 day, 1 session, 50% of the focus",
   };
   const on = {
     total: "5h",
@@ -77,6 +85,7 @@ test("the switch counts each category in full, stays on, and off brings the numb
     design: "3h",
     shares: "Design 60%, Study 40%",
     note: "1h ran at the same time as something else in the same category, so the week counts it once.",
+    course: "2h over 1 day, 1 session, 40% of the total",
   };
 
   await shows(off);
@@ -132,14 +141,14 @@ test("the month, the day and what is copied from it count each category in full"
   });
   const body = page.locator("body");
   await page.getByRole("button", { name: "Copy a summary of this day" }).click();
-  await expect(body).toHaveAttribute("data-copied", /Focused 5h in 3 sessions[^]*Design: 3h\nStudy: 2h/);
+  await expect(body).toHaveAttribute("data-copied", /Total of 5h in 3 sessions[^]*Design: 3h\nStudy: 2h/);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Save this day as a CSV" }).click();
   let csv = "";
   for await (const chunk of await (await download).createReadStream()) csv += chunk;
-  expect(csv).toContain("All focus,,,5:00,");
+  expect(csv).toContain("All categories,,,5:00,");
   await page.getByRole("button", { name: "Copy the time per task" }).click();
-  await expect(body).toHaveAttribute("data-copied", /All focus: 5h$/);
+  await expect(body).toHaveAttribute("data-copied", /All categories: 5h$/);
 
   await page.getByRole("button", { name: /^Design/ }).first().click();
   // One category's time is all focus.

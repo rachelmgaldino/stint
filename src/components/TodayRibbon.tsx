@@ -3,7 +3,7 @@ import type { Category, SessionRecord } from "../store";
 import { addDays, clockTime, dayLabel, startOfDay, timeRange, weekDays } from "../dates";
 import { formatDuration } from "../timer";
 import { eventLanes, type CalendarEvent } from "../google";
-import { focusTotal, withOverlaps } from "../analytics";
+import { addsUp, focusTotal, withOverlaps } from "../analytics";
 import { soft } from "../colors";
 import { PlusIcon } from "./icons";
 import { formatDate, t } from "../i18n";
@@ -45,7 +45,8 @@ export function TodayRibbon({ day, now, week, categories, live, running, apart, 
   // The sessions in progress count toward today before they're saved, whatever day they started on.
   const shownRunning = isToday ? running : [];
   const totalOf = (list: SessionRecord[]) => focusTotal(list.filter((s) => s.kind === "focus"), apart);
-  const dayTotal = totalOf([...sessions, ...shownRunning]);
+  const counted = [...sessions, ...shownRunning].filter((s) => s.kind === "focus");
+  const dayTotal = totalOf(counted);
   const timed = eventLanes(events.filter((e) => !e.allDay && e.end > day && e.start < addDays(day, 1)));
 
   // Hours shown: 08 to 20, widened to fit everything on the day and, today, the current time, in steps of two.
@@ -149,7 +150,7 @@ export function TodayRibbon({ day, now, week, categories, live, running, apart, 
         <div className="ribbon-head">
           <h2>
             {isToday ? text.ribbon.today : dayLabel(day)}
-            <span className="ribbon-sum">{text.ribbon.focused(formatDuration(dayTotal))}</span>
+            <span className="ribbon-sum">{addsUp(counted, apart) ? `${formatDuration(dayTotal)} ${text.analytics.inTotal}` : text.ribbon.focused(formatDuration(dayTotal))}</span>
           </h2>
           <div className="ribbon-tools">
             {!isToday && (

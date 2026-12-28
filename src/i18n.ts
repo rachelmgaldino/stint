@@ -324,8 +324,8 @@ const en = {
     withCategory: (c: string) => `with ${c}`,
     beadLegend: "Joined beads are one task, and a gap is where the next one starts. Stripes are tasks at the same time. A smaller last bead is the leftover minutes.",
     beadLegendMonth: "Each string is one category. A smaller last bead is the leftover minutes.",
-    pickedTask: (d: string, days: number, sessions: string, share: number, category: string | null) =>
-      `${d} over ${days} ${days === 1 ? "day" : "days"}, ${sessions}, ${share}% of ${category ? `${category}'s` : "the"} focus`,
+    pickedTask: (d: string, days: number, sessions: string, share: number, category: string | null, addedUp: boolean) =>
+      `${d} over ${days} ${days === 1 ? "day" : "days"}, ${sessions}, ${share}% of ${category ? `${category}'s` : "the"} ${addedUp ? "total" : "focus"}`,
     beside: (d: string) => `${d} at the same time`,
     stillToCome: "Still to come",
     noFocusOnDay: "No focus on this day",
@@ -379,10 +379,11 @@ const en = {
     durationCol: "Duration",
     hoursCol: "Hours",
     allFocus: "All focus",
+    allCategories: "All categories",
     allBreaks: "All breaks",
     noCategory: "No category",
-    focusedLine: (d: string, n: number, b: string) =>
-      `Focused ${d} in ${n} ${n === 1 ? "session" : "sessions"}${b === "0min" ? "" : `, breaks ${b}`}`,
+    focusedLine: (d: string, n: number, b: string, addedUp: boolean) =>
+      `${addedUp ? "Total of" : "Focused"} ${d} in ${n} ${n === 1 ? "session" : "sessions"}${b === "0min" ? "" : `, breaks ${b}`}`,
   },
   settings: {
     title: "Settings",
@@ -894,8 +895,8 @@ const ptBR: Strings = {
     withCategory: (c) => `com ${c}`,
     beadLegend: "Miçangas juntas são uma tarefa só, e um espaço é onde a próxima começa. Listras são tarefas ao mesmo tempo. Uma última miçanga menor são os minutos que sobraram.",
     beadLegendMonth: "Cada fio é uma categoria. Uma última miçanga menor são os minutos que sobraram.",
-    pickedTask: (d, days, sessions, share, category) =>
-      `${d} em ${days} ${days === 1 ? "dia" : "dias"}, ${sessions}, ${share}% do foco${category ? ` em ${category}` : ""}`,
+    pickedTask: (d, days, sessions, share, category, addedUp) =>
+      `${d} em ${days} ${days === 1 ? "dia" : "dias"}, ${sessions}, ${share}% do ${addedUp ? "total" : "foco"}${category ? ` em ${category}` : ""}`,
     beside: (d) => `${d} ao mesmo tempo`,
     stillToCome: "Ainda por vir",
     noFocusOnDay: "Nenhum foco neste dia",
@@ -948,10 +949,11 @@ const ptBR: Strings = {
     durationCol: "Duração",
     hoursCol: "Horas",
     allFocus: "Todo o foco",
+    allCategories: "Todas as categorias",
     allBreaks: "Todas as pausas",
     noCategory: "Sem categoria",
-    focusedLine: (d, n, b) =>
-      `Foco de ${d} em ${n} ${n === 1 ? "sessão" : "sessões"}${b === "0min" ? "" : `, pausas de ${b}`}`,
+    focusedLine: (d, n, b, addedUp) =>
+      `${addedUp ? "Total" : "Foco"} de ${d} em ${n} ${n === 1 ? "sessão" : "sessões"}${b === "0min" ? "" : `, pausas de ${b}`}`,
   },
   settings: {
     title: "Ajustes",

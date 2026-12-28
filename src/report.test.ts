@@ -101,10 +101,16 @@ describe("day report", () => {
     expect(rows.slice(-3)).toEqual([
       "2026-10-19,,,Focus,Peoplenity,,1:30,1.50",
       "2026-10-19,,,Focus,Study,,0:30,0.50",
-      "2026-10-19,,,All focus,,,2:00,2.00",
+      "2026-10-19,,,All categories,,,2:00,2.00",
     ]);
     const lines = daySummary(day, overlapping, cats, true).split("\n");
-    expect([lines[1], ...lines.slice(4, 6)]).toEqual(["Focused 2h in 3 sessions", "Peoplenity: 1h30min", "Study: 30min"]);
+    expect([lines[1], ...lines.slice(4, 6)]).toEqual(["Total of 2h in 3 sessions", "Peoplenity: 1h30min", "Study: 30min"]);
+    expect(tasksSummary(day, [], 120 * MIN, true).split("\n").pop()).toBe("All categories: 2h");
+
+    // One category alone has nothing to add up: its time is all focus.
+    const alone = overlapping.slice(0, 2);
+    expect(daySummary(day, alone, cats, true).split("\n")[1]).toBe("Focused 1h30min in 2 sessions");
+    expect(dayCsv(day, alone, cats, true).trim().split("\r\n").pop()).toBe("2026-10-19,,,All focus,,,1:30,1.50");
   });
 
   it("puts removed categories under one name, still counted apart", () => {
@@ -113,7 +119,7 @@ describe("day report", () => {
     const removed = [8, 9, 8].map((categoryId) => session("focus", at(9), 60, { categoryId }));
     const totals = (apart: boolean) => dayCsv(day, removed, cats, apart).trim().split("\r\n").slice(-2);
     expect(totals(false)).toEqual(["2026-10-19,,,Focus,Removed category,,3:00,3.00", "2026-10-19,,,All focus,,,1:00,1.00"]);
-    expect(totals(true)).toEqual(["2026-10-19,,,Focus,Removed category,,2:00,2.00", "2026-10-19,,,All focus,,,2:00,2.00"]);
+    expect(totals(true)).toEqual(["2026-10-19,,,Focus,Removed category,,2:00,2.00", "2026-10-19,,,All categories,,,2:00,2.00"]);
   });
 
   it("sums the day up in a few lines", () => {
