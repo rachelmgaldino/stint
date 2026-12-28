@@ -466,15 +466,7 @@
   }
 
   .period-nav {
-    flex-wrap: wrap;
     justify-content: space-between;
-  }
-
-  /* On its own line under the arrows. */
-  .apart-switch {
-    order: 1;
-    flex: 1 0 100%;
-    margin: 4px 0 0;
   }
 
   .period-nav .segmented {

@@ -194,6 +194,20 @@ export const InfinityIcon = () => (
   </svg>
 );
 
+export const TogetherIcon = () => (
+  <svg {...base}>
+    <circle cx="9" cy="12" r="5.6" />
+    <circle cx="15" cy="12" r="5.6" />
+  </svg>
+);
+
+export const ApartIcon = () => (
+  <svg {...base}>
+    <circle cx="6.2" cy="12" r="4.6" />
+    <circle cx="17.8" cy="12" r="4.6" />
+  </svg>
+);
+
 export const CheckIcon = () => (
   <svg {...base} width={16} height={16}>
     <path d="M5 12.5l4.5 4.5L19 7.5" />
