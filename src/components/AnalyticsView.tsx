@@ -22,7 +22,7 @@ import {
 } from "../analytics";
 import { longDay, startOfDay } from "../dates";
 import type { Category, SessionRecord } from "../store";
-import { CalendarIcon, ChevronLeft, ChevronRight, CoffeeIcon } from "./icons";
+import { ApartIcon, CalendarIcon, ChevronLeft, ChevronRight, CoffeeIcon, TogetherIcon } from "./icons";
 import { countable, type CalendarEvent } from "../google";
 import { capitalize, formatDate, locale, t } from "../i18n";
 import { tasksSummary } from "../report";
@@ -186,13 +186,6 @@ export function AnalyticsView({ range, sessions, previous, categories, apart, on
       <div className="page-head">
         <h1>{periodLabel(range)}</h1>
         <div className="period-nav">
-          <label className="apart-switch" title={t().settings.categoriesApartHint}>
-            <span className="toggle">
-              <input type="checkbox" role="switch" checked={apart} onChange={(e) => onApart(e.target.checked)} />
-              <span className="switch" aria-hidden="true" />
-            </span>
-            {t().settings.categoriesApart}
-          </label>
           <button
             className="round-button today-button"
             disabled={range.anchor === startOfDay(now)}
@@ -243,6 +236,16 @@ export function AnalyticsView({ range, sessions, previous, categories, apart, on
                 {over && range.kind !== "day" && <Change value={c.change} />}
               </button>
             ))}
+            <button
+              className="apart-switch"
+              role="switch"
+              aria-checked={apart}
+              aria-label={t().settings.categoriesApart}
+              title={`${t().settings.categoriesApart}\n${t().settings.categoriesApartHint}`}
+              onClick={() => onApart(!apart)}
+            >
+              {apart ? <ApartIcon /> : <TogetherIcon />}
+            </button>
           </div>
         )}
         {/* Hidden, not gone, so the page doesn't jump. */}

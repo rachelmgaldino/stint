@@ -1936,16 +1936,6 @@ button.ribbon-seg:hover {
   align-items: center;
 }
 
-.apart-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-right: 12px;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 .round-button.today-button {
   width: auto;
   padding: 0 16px;
@@ -2016,6 +2006,22 @@ button.ribbon-seg:hover {
 .period-sum .chip .dot {
   width: 14px;
   height: 14px;
+}
+
+.apart-switch {
+  width: 44px;
+  height: 44px;
+  margin-left: 6px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.apart-switch[aria-checked="true"] {
+  background: var(--surface);
+  color: var(--text);
 }
 
 .chip .change {

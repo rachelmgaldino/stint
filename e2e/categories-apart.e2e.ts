@@ -106,9 +106,16 @@ test("the switch on the Analytics page is the one in Settings, and leaves the ti
   await open(page, "Analytics");
   await page.getByRole("button", { name: "Week", exact: true }).click();
   const total = page.locator(".sum-total");
+  const filters = page.getByRole("group", { name: "Filter by category" });
+  const apart = filters.getByRole("switch", { name: "Count categories separately", exact: true });
   await expect(total).toContainText("4h focused");
-  await page.getByText("Count categories separately").click();
+  await expect(apart).not.toBeChecked();
+  await apart.click();
+  await expect(apart).toBeChecked();
   await expect(total).toContainText("5h in total");
+  await filters.getByRole("button", { name: /^Design/ }).click();
+  await expect(total).toContainText("3h focused");
+  await expect(apart).toBeVisible();
 
   await open(page, "Timer");
   await expect(dial).toHaveAttribute("aria-valuenow", "26");
@@ -117,6 +124,7 @@ test("the switch on the Analytics page is the one in Settings, and leaves the ti
   await expect(page.getByRole("switch", { name: "Count categories separately" })).toBeChecked();
   await page.reload();
   await open(page, "Analytics");
+  await page.getByRole("button", { name: "Week", exact: true }).click();
   await expect(page.getByRole("switch", { name: "Count categories separately" })).toBeChecked();
 });
 
