@@ -964,6 +964,12 @@ export default function App() {
           previous={withLive(rangeData.previous, live, previousRange(around), now)}
           categories={allCategories}
           apart={settings.categoriesApart}
+          onApart={(categoriesApart) => {
+            // Not updateSettings, which puts an idle timer's dial back to its usual length.
+            const s = { ...settings, categoriesApart };
+            setSettings(s);
+            void store?.saveSettings(s);
+          }}
           now={now}
           events={unconverted(rangeEvents, rangeData.week)}
           onRange={setRange}

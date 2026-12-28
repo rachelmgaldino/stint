@@ -1936,6 +1936,16 @@ button.ribbon-seg:hover {
   align-items: center;
 }
 
+.apart-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .round-button.today-button {
   width: auto;
   padding: 0 16px;

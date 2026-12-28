@@ -291,6 +291,7 @@ const en = {
     noBreaks: "No breaks taken",
     focusPerBreak: (n: string) => `${n} min of focus per break minute`,
     inFocus: "focused",
+    inTotal: "in total",
     ofBreaks: "of breaks",
     weekBefore: "the week before",
     wholeWeekBefore: "the whole week before",
@@ -329,7 +330,7 @@ const en = {
     stillToCome: "Still to come",
     noFocusOnDay: "No focus on this day",
     pickedDay: (d: string, split: string, beside: string | null, sessions: string) =>
-      `${d} focused: ${split}${beside ? `, ${beside} of it at the same time` : ""}. ${sessions}.`,
+      `${d}: ${split}${beside ? `, ${beside} of it at the same time` : ""}. ${sessions}.`,
     toNow: (time: string) => `${time} to now`,
     editSession: "Edit session",
     ranTogether: (d: string, kind: "day" | "week" | "month", apart: boolean) =>
@@ -860,6 +861,7 @@ const ptBR: Strings = {
     noBreaks: "Nenhuma pausa",
     focusPerBreak: (n) => `${n} min de foco por minuto de pausa`,
     inFocus: "em foco",
+    inTotal: "no total",
     ofBreaks: "de pausas",
     weekBefore: "na semana anterior",
     wholeWeekBefore: "na semana anterior inteira",
@@ -897,7 +899,7 @@ const ptBR: Strings = {
     beside: (d) => `${d} ao mesmo tempo`,
     stillToCome: "Ainda por vir",
     noFocusOnDay: "Nenhum foco neste dia",
-    pickedDay: (d, split, beside, sessions) => `${d} em foco: ${split}${beside ? `, ${beside} ao mesmo tempo` : ""}. ${sessions}.`,
+    pickedDay: (d, split, beside, sessions) => `${d}: ${split}${beside ? `, ${beside} ao mesmo tempo` : ""}. ${sessions}.`,
     toNow: (time) => `${time} até agora`,
     editSession: "Editar sessão",
     ranTogether: (d, kind, apart) =>

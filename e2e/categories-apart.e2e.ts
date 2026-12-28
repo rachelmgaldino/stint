@@ -48,13 +48,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("the switch counts each category in full, stays on, and off brings the numbers back", async ({ page }) => {
-  const shows = async (x: { total: string; before: string; design: string; shares: string; note: string }) => {
+  const shows = async (x: { total: string; word: string; before: string; design: string; shares: string; note: string }) => {
     await open(page, "Timer");
     // Tuesday's small bar.
     await expect(page.locator(".week-bar").nth(1)).toHaveAccessibleName(`Tue 22 Dec: ${x.total}`);
     await open(page, "Analytics");
     await page.getByRole("button", { name: "Week", exact: true }).click();
-    await expect(page.locator(".sum-total")).toHaveText(`${x.total} focused ${x.before} the whole week before`);
+    await expect(page.locator(".sum-total")).toHaveText(`${x.total} ${x.word} ${x.before} the whole week before`);
     await expect(page.getByRole("group", { name: "Filter by category" }).getByRole("button")).toHaveText(["All", `Design${x.design}`, "Study2h"]);
     await expect(page.getByTitle("Open Tuesday 22")).toHaveText(`Tuesday 22 ${x.total}`);
     await expect(page.locator(".board-foot")).toContainText(`Week average${x.total}${x.before} the week before.`);
@@ -64,6 +64,7 @@ test("the switch counts each category in full, stays on, and off brings the numb
   };
   const off = {
     total: "4h",
+    word: "focused",
     before: "1h",
     design: "4h",
     shares: "Design 67%, Study 33%",
@@ -71,6 +72,7 @@ test("the switch counts each category in full, stays on, and off brings the numb
   };
   const on = {
     total: "5h",
+    word: "in total",
     before: "2h",
     design: "3h",
     shares: "Design 60%, Study 40%",
@@ -86,6 +88,29 @@ test("the switch counts each category in full, stays on, and off brings the numb
   await shows(off);
 });
 
+test("the switch on the Analytics page is the one in Settings, and leaves the timer's dial as it was set", async ({ page }) => {
+  const dial = page.getByRole("slider");
+  await expect(dial).toHaveAttribute("aria-valuenow", "25");
+  await dial.press("ArrowRight");
+  await expect(dial).toHaveAttribute("aria-valuenow", "26");
+
+  await open(page, "Analytics");
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  const total = page.locator(".sum-total");
+  await expect(total).toContainText("4h focused");
+  await page.getByText("Count categories separately").click();
+  await expect(total).toContainText("5h in total");
+
+  await open(page, "Timer");
+  await expect(dial).toHaveAttribute("aria-valuenow", "26");
+  await open(page, "Settings");
+  await page.getByRole("button", { name: /^Categories/ }).click();
+  await expect(page.getByRole("switch", { name: "Count categories separately" })).toBeChecked();
+  await page.reload();
+  await open(page, "Analytics");
+  await expect(page.getByRole("switch", { name: "Count categories separately" })).toBeChecked();
+});
+
 test("the month, the day and what is copied from it count each category in full", async ({ page }) => {
   await flip(page);
   await open(page, "Analytics");
@@ -94,7 +119,7 @@ test("the month, the day and what is copied from it count each category in full"
   await expect(tuesday).toHaveAccessibleName("Tuesday 22 December, 5h");
   await tuesday.click();
   await expect(tuesday.locator(".board-tip")).toHaveText("Tuesday 22 DecemberBest day, Design 3h, Study 2h");
-  await expect(page.locator(".board-foot")).toContainText("5h focused: Design 3h and Study 2h. 3 sessions.");
+  await expect(page.locator(".board-foot")).toContainText("5h in total: Design 3h and Study 2h. 3 sessions.");
 
   await page.getByRole("button", { name: "Open the day" }).click();
   const total = page.locator(".sum-total strong");
@@ -117,7 +142,8 @@ test("the month, the day and what is copied from it count each category in full"
   await expect(body).toHaveAttribute("data-copied", /All focus: 5h$/);
 
   await page.getByRole("button", { name: /^Design/ }).first().click();
-  await expect(total).toHaveText("3h");
+  // One category's time is all focus.
+  await expect(page.locator(".sum-total")).toContainText("3h focused");
   await expect(page.getByText("1h of Design ran at the same time as other Design work")).toBeVisible();
 });
 
