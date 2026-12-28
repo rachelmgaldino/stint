@@ -41,6 +41,7 @@ type Props = {
   categories: Category[];
   /** Categories count separately in the totals. */
   apart: boolean;
+  onApart(v: boolean): void;
   now: number;
   /** Google Calendar events of the week that is open, or of the open day's week, without the ones already made into sessions. */
   events: CalendarEvent[];
@@ -109,7 +110,7 @@ function Change({ value }: { value: number | null }) {
   );
 }
 
-export function AnalyticsView({ range, sessions, previous, categories, apart, now, events, onRange, onOpen, onEvent, onCountEvent, onCountEvents, onAdd }: Props) {
+export function AnalyticsView({ range, sessions, previous, categories, apart, onApart, now, events, onRange, onOpen, onEvent, onCountEvent, onCountEvents, onAdd }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [picked, setPicked] = useState<Picked>({});
   const text = t().analytics;
@@ -149,6 +150,8 @@ export function AnalyticsView({ range, sessions, previous, categories, apart, no
   const savedFocus = focus.filter((s) => !s.live);
   const focusBefore = previous.filter(matches(filter)).filter((s) => s.kind === "focus");
   const total = add(focus);
+  // Categories added up can be more than the time spent focusing; one category's time can't.
+  const word = apart && filter === "all" ? text.inTotal : text.inFocus;
   const totalBefore = range.kind === "day" ? averageDay(focusBefore, apart) ?? 0 : add(focusBefore);
   // Without the filtered category a week or a month is down 100%, while a day only says what an average one was.
   const focused = range.kind === "day" ? total > 0 : all.categories.length > 0;
@@ -184,6 +187,13 @@ export function AnalyticsView({ range, sessions, previous, categories, apart, no
       <div className="page-head">
         <h1>{periodLabel(range)}</h1>
         <div className="period-nav">
+          <label className="apart-switch" title={t().settings.categoriesApartHint}>
+            <span className="toggle">
+              <input type="checkbox" role="switch" checked={apart} onChange={(e) => onApart(e.target.checked)} />
+              <span className="switch" aria-hidden="true" />
+            </span>
+            {t().settings.categoriesApart}
+          </label>
           <button
             className="round-button today-button"
             disabled={range.anchor === startOfDay(now)}
@@ -214,7 +224,7 @@ export function AnalyticsView({ range, sessions, previous, categories, apart, no
       <div className="period-sum">
         <p className="sum-total">
           <span>
-            <strong>{dayTime(total, dayAhead)}</strong> {text.inFocus}
+            <strong>{dayTime(total, dayAhead)}</strong> {word}
           </span>
           <span className="muted">
             {over && focused && totalBefore > 0 && <Change value={percentChange(total, totalBefore)} />}{" "}
@@ -328,6 +338,7 @@ export function AnalyticsView({ range, sessions, previous, categories, apart, no
               shown={shown}
               rows={rows}
               total={total}
+              word={word}
               apart={apart}
               byId={byId}
               filter={filter}
