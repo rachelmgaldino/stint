@@ -52,7 +52,8 @@ export function MonthBoard({ now, sessions, shown, rows, perDay, byId, picked, p
     const pickedTime = onePicked ? sum(list.filter(lit)) : 0;
     const { parts, beside } = splitDay(focus, rows);
     const breaks = sum(list.filter((s) => s.kind === "break"));
-    const split = [...parts, beside > 0 && text.beside(shortDuration(beside)), breaks > 0 && `${shortDuration(breaks)} ${text.ofBreaks}`].filter(Boolean);
+    const isBest = ms > 0 && ms === best;
+    const split = [isBest && text.bestDay, ...parts, beside > 0 && text.beside(shortDuration(beside)), breaks > 0 && `${shortDuration(breaks)} ${text.ofBreaks}`].filter(Boolean);
     const on = day === picked.day;
     const time = dayTime(ms, day > today);
     return (
@@ -67,7 +68,7 @@ export function MonthBoard({ now, sessions, shown, rows, perDay, byId, picked, p
       >
         <span className="day-top">
           <span className="day-name">{new Date(day).getDate()}</span>
-          <strong className={ms === 0 ? "muted" : ms === best ? "best" : undefined}>{time}</strong>
+          <strong className={ms === 0 ? "muted" : isBest ? "best" : undefined}>{time}</strong>
           {pickedTime > 0 ? (
             <span className="month-picked">{shortDuration(pickedTime)}</span>
           ) : (
