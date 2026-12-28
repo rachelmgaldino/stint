@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rangeFor } from "./analytics";
-import { isLive, withLive, type Live } from "./live";
+import { inProgress, isLive, withLive, type Live } from "./live";
 import type { SessionRecord } from "./store";
 import { idle, pause, start, startFlow } from "./timer";
 
@@ -129,6 +129,22 @@ describe("withLive", () => {
     expect(names(at(0))).toEqual(["Plan"]);
     expect(names(at(16 * 60))).toEqual(["Write report"]);
     expect(names(at(-24 * 60))).toEqual([]);
+  });
+
+  it("starts from everything in progress, whatever day it started on", () => {
+    // It is 1:00: a session from 23:00 with a switch at 0:10, and a side task from 23:30.
+    const late: Live = {
+      timer: startFlow(at(14 * 60)),
+      intention: "Review",
+      categoryId: 2,
+      done: [{ intention: "Plan", categoryId: 1, endedAt: at(15 * 60 + 10), focusedMs: 70 * MIN }],
+      side: { timer: startFlow(at(14 * 60 + 30)), intention: "Laundry", categoryId: null },
+    };
+    expect(brief(inProgress(late, at(16 * 60)))).toEqual([
+      ["Laundry", null, 870, 960, 90, "running"],
+      ["Plan", 1, 840, 910, 70, "ended"],
+      ["Review", 2, 910, 960, 50, "running"],
+    ]);
   });
 
   it("gives each one an id of its own that no saved one has, and keeps it as the session goes on", () => {

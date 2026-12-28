@@ -36,7 +36,7 @@ import { DemoBanner } from "./components/DemoBanner";
 import { TestTag, UpdatePill } from "./components/UpdatePill";
 import { useUpdater } from "./updates";
 import { openMain, useFloatTimer, type FloatAction, type FloatState } from "./float";
-import { isLive, withLive, type Live } from "./live";
+import { inProgress, isLive, withLive, type Live } from "./live";
 
 type View = "timer" | "analytics" | "settings";
 
@@ -799,10 +799,8 @@ export default function App() {
       ? null
       : {
           startedAt: timer.startedAt,
-          kind: timer.kind,
           title: timer.kind === "break" ? text.break : category?.name ?? text.focus,
           color: timer.kind === "break" ? "var(--matcha)" : soft(category?.color ?? "#f4a988"),
-          focusedMs: timer.kind === "focus" ? T.elapsed(timer, now) : 0,
         };
   const { side } = live;
   const sideCategory = categories.find((c) => c.id === side?.categoryId);
@@ -810,10 +808,8 @@ export default function App() {
     side && side.timer.status !== "idle"
       ? {
           startedAt: side.timer.startedAt,
-          kind: "focus",
           title: sideCategory?.name ?? text.focus,
           color: soft(sideCategory?.color ?? "#f4a988"),
-          focusedMs: T.elapsed(side.timer, now),
         }
       : null;
   const focusCount = countSessions(today);
@@ -950,6 +946,9 @@ export default function App() {
             week={week}
             categories={categories}
             live={[liveBlock, sideBlock].filter((b) => b !== null)}
+            // With categories together, a session counts from its start to now, however its tasks divide it.
+            running={inProgress(settings.categoriesApart ? live : { ...live, done: [] }, now)}
+            apart={settings.categoriesApart}
             events={unconverted(events, week)}
             compact={mode !== "plan"}
             onEvent={timer.status === "idle" ? planFromEvent : undefined}
@@ -964,6 +963,7 @@ export default function App() {
           sessions={withLive(rangeData.sessions, live, range, now)}
           previous={withLive(rangeData.previous, live, previousRange(around), now)}
           categories={allCategories}
+          apart={settings.categoriesApart}
           now={now}
           events={unconverted(rangeEvents, rangeData.week)}
           onRange={setRange}

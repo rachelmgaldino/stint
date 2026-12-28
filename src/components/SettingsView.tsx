@@ -519,6 +519,14 @@ export function SettingsView(p: Props) {
         return (
           <div className="settings-panels one">
             <Categories {...p} />
+            <Panel>
+              <Switch
+                label={text.categoriesApart}
+                hint={text.categoriesApartHint}
+                checked={settings.categoriesApart}
+                onChange={(v) => set("categoriesApart", v)}
+              />
+            </Panel>
           </div>
         );
       case "calendar":

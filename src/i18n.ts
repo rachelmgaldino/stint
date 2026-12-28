@@ -332,8 +332,8 @@ const en = {
       `${d} focused: ${split}${beside ? `, ${beside} of it at the same time` : ""}. ${sessions}.`,
     toNow: (time: string) => `${time} to now`,
     editSession: "Edit session",
-    ranTogether: (d: string, kind: "day" | "week" | "month") =>
-      `${d} ran at the same time as something else, so the ${kind} counts it once.`,
+    ranTogether: (d: string, kind: "day" | "week" | "month", apart: boolean) =>
+      `${d} ran at the same time as something else${apart ? " in the same category" : ""}, so the ${kind} counts it once.`,
     ranTogetherIn: (d: string, c: string) => `${d} of ${c} ran at the same time as other ${c} work, so the days above count it once.`,
     whenYouFocused: "When you focused",
     sessions: "Sessions",
@@ -501,6 +501,8 @@ const en = {
     customColour: (name: string) => `Custom colour for ${name}`,
     newCategory: "New category",
     add: "+ Add",
+    categoriesApart: "Count categories separately",
+    categoriesApartHint: "Time on two categories at once counts in full for each, so a day can add up to more than the hours you worked.",
     updates: "Updates",
     updatesDesktopOnly: "Updates come to the Stint desktop app.",
     version: (v: string) => (v ? `Stint ${v}` : "Stint"),
@@ -898,8 +900,8 @@ const ptBR: Strings = {
     pickedDay: (d, split, beside, sessions) => `${d} em foco: ${split}${beside ? `, ${beside} ao mesmo tempo` : ""}. ${sessions}.`,
     toNow: (time) => `${time} até agora`,
     editSession: "Editar sessão",
-    ranTogether: (d, kind) =>
-      `${d} aconteceram ao mesmo tempo que outra coisa, então ${{ day: "o dia", week: "a semana", month: "o mês" }[kind]} conta uma vez só.`,
+    ranTogether: (d, kind, apart) =>
+      `${d} aconteceram ao mesmo tempo que ${apart ? "outra tarefa da mesma categoria" : "outra coisa"}, então ${{ day: "o dia", week: "a semana", month: "o mês" }[kind]} conta uma vez só.`,
     ranTogetherIn: (d, c) => `${d} de ${c} aconteceram ao mesmo tempo que outra tarefa de ${c}, então os dias acima contam uma vez só.`,
     whenYouFocused: "Quando você focou",
     sessions: "Sessões",
@@ -1067,6 +1069,8 @@ const ptBR: Strings = {
     customColour: (name) => `Cor personalizada para ${name}`,
     newCategory: "Nova categoria",
     add: "+ Adicionar",
+    categoriesApart: "Contar categorias separadamente",
+    categoriesApartHint: "O tempo em duas categorias ao mesmo tempo conta inteiro para cada uma, então um dia pode somar mais que as horas trabalhadas.",
     updates: "Atualizações",
     updatesDesktopOnly: "As atualizações chegam no app do Stint para desktop.",
     version: (v) => (v ? `Stint ${v}` : "Stint"),

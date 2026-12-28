@@ -2,15 +2,16 @@ import { useState } from "react";
 import {
   averageDay,
   categoryLook,
+  categoryTime,
   computeStats,
   dayTime,
   focusTime,
+  focusTotal,
   nextRange,
   percentChange,
   previousRange,
   rangeFor,
   shortDuration,
-  sum,
   switchRange,
   taskOf,
   type Filter,
@@ -38,6 +39,8 @@ type Props = {
   sessions: SessionRecord[];
   previous: SessionRecord[];
   categories: Category[];
+  /** Categories count separately in the totals. */
+  apart: boolean;
   now: number;
   /** Google Calendar events of the week that is open, or of the open day's week, without the ones already made into sessions. */
   events: CalendarEvent[];
@@ -106,7 +109,7 @@ function Change({ value }: { value: number | null }) {
   );
 }
 
-export function AnalyticsView({ range, sessions, previous, categories, now, events, onRange, onOpen, onEvent, onCountEvent, onCountEvents, onAdd }: Props) {
+export function AnalyticsView({ range, sessions, previous, categories, apart, now, events, onRange, onOpen, onEvent, onCountEvent, onCountEvents, onAdd }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [picked, setPicked] = useState<Picked>({});
   const text = t().analytics;
@@ -131,8 +134,8 @@ export function AnalyticsView({ range, sessions, previous, categories, now, even
     onRange(r);
   };
 
-  const all = computeStats(range, sessions, previous, categories);
-  const stats = filter === "all" ? all : computeStats(range, shown, previous.filter(matches(filter)), categories);
+  const all = computeStats(range, sessions, previous, categories, apart);
+  const stats = filter === "all" ? all : computeStats(range, shown, previous.filter(matches(filter)), categories, apart);
   // A filtered category keeps its row with no time in the period, so the filter can be seen and turned off.
   const rows =
     filter === "all" || all.categories.some((c) => c.key === filter)
@@ -140,13 +143,13 @@ export function AnalyticsView({ range, sessions, previous, categories, now, even
       : [...all.categories, { key: filter, ...categoryLook(filter, byId), ms: 0, ratio: 0, change: stats.focusChange, tasks: [] }];
   // Without time in the period a category has no chip and no column, though the week still draws its sessions.
   const spent = rows.filter((c) => c.ms > 0 || c.key === filter);
-  // Under a filter the total adds every session up, like the category's chip.
-  const add = filter === "all" ? focusTime : sum;
+  // Under a filter the total is the category's time, like its chip.
+  const add = (list: SessionRecord[]) => (filter === "all" ? focusTotal : categoryTime)(list, apart);
   const focus = shown.filter((s) => s.kind === "focus");
   const savedFocus = focus.filter((s) => !s.live);
   const focusBefore = previous.filter(matches(filter)).filter((s) => s.kind === "focus");
   const total = add(focus);
-  const totalBefore = range.kind === "day" ? averageDay(focusBefore) ?? 0 : add(focusBefore);
+  const totalBefore = range.kind === "day" ? averageDay(focusBefore, apart) ?? 0 : add(focusBefore);
   // Without the filtered category a week or a month is down 100%, while a day only says what an average one was.
   const focused = range.kind === "day" ? total > 0 : all.categories.length > 0;
   const over = now >= range.to;
@@ -164,12 +167,13 @@ export function AnalyticsView({ range, sessions, previous, categories, now, even
       filter={filter}
       picked={pick.task}
       twice={stats.twice}
+      apart={apart}
       onPick={(task) => setPicked(pick.task === task ? {} : { task })}
     >
       {range.kind === "day" && savedFocus.length > 0 ? (
         <CopyButton
           title={text.copyTasks}
-          text={() => tasksSummary(range.from, computeStats(range, savedFocus, [], categories).categories.flatMap((c) => c.tasks), add(savedFocus))}
+          text={() => tasksSummary(range.from, computeStats(range, savedFocus, [], categories, apart).categories.flatMap((c) => c.tasks), add(savedFocus))}
         />
       ) : undefined}
     </TimeWent>
@@ -259,6 +263,7 @@ export function AnalyticsView({ range, sessions, previous, categories, now, even
           total={sessions.length}
           events={events}
           categories={categories}
+          apart={apart}
           byId={byId}
           filter={filter}
           picked={pick}
@@ -291,6 +296,7 @@ export function AnalyticsView({ range, sessions, previous, categories, now, even
                 now={now}
                 sessions={sessions}
                 shown={shown}
+                apart={apart}
                 byId={byId}
                 events={events}
                 picked={pick}
@@ -305,6 +311,7 @@ export function AnalyticsView({ range, sessions, previous, categories, now, even
                 shown={shown}
                 rows={rows}
                 perDay={stats.perDay}
+                apart={apart}
                 byId={byId}
                 picked={pick}
                 phone={phone}
@@ -317,10 +324,11 @@ export function AnalyticsView({ range, sessions, previous, categories, now, even
               now={now}
               before={periodBefore(range)}
               stats={stats}
-              averageBefore={averageDay(focusBefore)}
+              averageBefore={averageDay(focusBefore, apart)}
               shown={shown}
               rows={rows}
               total={total}
+              apart={apart}
               byId={byId}
               filter={filter}
               picked={pick}

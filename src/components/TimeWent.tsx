@@ -15,13 +15,15 @@ type Props = {
   picked?: string;
   /** Time that ran together with something else, or with the filtered category itself, which is counted once. */
   twice: number;
+  /** Categories count separately in the totals. */
+  apart: boolean;
   onPick(task: string): void;
   /** Takes the place of the hint beside the title. */
   children?: ReactNode;
 };
 
 /** The period's focus by category on one bar, and each category's tasks. */
-export function TimeWent({ rows, kind, filter, picked, twice, onPick, children }: Props) {
+export function TimeWent({ rows, kind, filter, picked, twice, apart, onPick, children }: Props) {
   const [open, setOpen] = useState<CategoryRow["key"][]>([]);
   const text = t().analytics;
   const any = rows.some((c) => c.tasks.length > 0);
@@ -110,7 +112,7 @@ export function TimeWent({ rows, kind, filter, picked, twice, onPick, children }
       )}
       {Math.round(twice / 60_000) > 0 && (
         <p className="went-twice">
-          {filter === "all" ? text.ranTogether(time, kind) : text.ranTogetherIn(time, rows.find(inFilter)!.name)}
+          {filter === "all" ? text.ranTogether(time, kind, apart) : text.ranTogetherIn(time, rows.find(inFilter)!.name)}
         </p>
       )}
     </section>

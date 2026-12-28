@@ -68,7 +68,7 @@ export type CategoryRow = {
   /** The fill it is drawn in, already softened. */
   color: string;
   ms: number;
-  /** Share of the focus time, every session added up. */
+  /** Share of the categories added up. */
   ratio: number;
   change: number | null;
   tasks: TaskRow[];
@@ -124,6 +124,14 @@ export function focusTime(list: Pick<SessionRecord, "startedAt" | "endedAt" | "f
   return total + count();
 }
 
+/** Focus with time at once counted once or, with categories `apart`, once in each category. */
+export function focusTotal(focus: SessionRecord[], apart: boolean): number {
+  return apart ? [...groupBy(focus, (s) => s.categoryId).values()].reduce((a, list) => a + focusTime(list), 0) : focusTime(focus);
+}
+
+/** A category's time: every session added up or, with categories `apart`, its time at once counted once, so they add up to the total. */
+export const categoryTime = (list: SessionRecord[], apart: boolean) => (apart ? focusTime(list) : sum(list));
+
 /**
  * Bars on one track in the order to draw them: by start, the longer first when
  * two start together. The time a bar shares with an earlier one is then always
@@ -148,15 +156,15 @@ export function percentChange(current: number, previous: number): number | null 
 }
 
 /** Focus of an average day, counting only the days that have any; null with none. */
-export function averageDay(focus: SessionRecord[]): number | null {
-  const totals = [...groupBy(focus, (s) => startOfDay(s.startedAt)).values()].map(focusTime).filter((ms) => ms > 0);
+export function averageDay(focus: SessionRecord[], apart = false): number | null {
+  const totals = [...groupBy(focus, (s) => startOfDay(s.startedAt)).values()].map((list) => focusTotal(list, apart)).filter((ms) => ms > 0);
   return totals.length ? totals.reduce((a, ms) => a + ms, 0) / totals.length : null;
 }
 
 /** A day's focus by category, "Study 5h", and the time that two of them shared, which its total counts once. */
-export function splitDay(focus: SessionRecord[], rows: CategoryRow[]): { parts: string[]; beside: number } {
+export function splitDay(focus: SessionRecord[], rows: CategoryRow[], apart = false): { parts: string[]; beside: number } {
   const spent = rows.map((c) => ({ name: c.name, ms: focusTime(focus.filter((s) => s.categoryId === c.key)) })).filter((c) => c.ms > 0);
-  const beside = spent.reduce((a, c) => a + c.ms, 0) - focusTime(focus);
+  const beside = spent.reduce((a, c) => a + c.ms, 0) - focusTotal(focus, apart);
   return { parts: spent.map((c) => `${c.name} ${shortDuration(c.ms)}`), beside: beside > 60_000 ? beside : 0 };
 }
 
@@ -183,24 +191,26 @@ export function computeStats(
   sessions: SessionRecord[],
   previous: SessionRecord[],
   categories: Category[],
+  apart = false,
 ): Stats {
   const names = new Map(categories.map((c) => [c.id, c]));
   const focus = sessions.filter((s) => s.kind === "focus");
   const breaks = sessions.filter((s) => s.kind === "break");
   const prevFocus = previous.filter((s) => s.kind === "focus");
-  const totalFocus = focusTime(focus);
+  const totalFocus = focusTotal(focus, apart);
   const totalBreak = sum(breaks);
 
   const added = sum(focus);
+  const categoriesTotal = apart ? totalFocus : added;
   const categoryRows: CategoryRow[] = [...groupBy(focus, (s) => s.categoryId).entries()]
     .map(([id, list]) => {
-      const ms = sum(list);
+      const ms = categoryTime(list, apart);
       return {
         key: id,
         ...categoryLook(id, names),
         ms,
-        ratio: added ? ms / added : 0,
-        change: percentChange(ms, sum(prevFocus.filter((s) => s.categoryId === id))),
+        ratio: categoriesTotal ? ms / categoriesTotal : 0,
+        change: percentChange(ms, categoryTime(prevFocus.filter((s) => s.categoryId === id), apart)),
         tasks: [...groupBy(list, (s) => taskOf(s, names).key).entries()]
           .map(([key, parts]) => ({
             key,
@@ -216,15 +226,15 @@ export function computeStats(
 
   const perDay: Stats["perDay"] = [];
   for (let d = range.from; d < range.to; d = addDays(d, 1)) {
-    perDay.push({ day: d, ms: focusTime(focus.filter((s) => startOfDay(s.startedAt) === d)) });
+    perDay.push({ day: d, ms: focusTotal(focus.filter((s) => startOfDay(s.startedAt) === d), apart) });
   }
 
   return {
     totalFocus,
     totalBreak,
-    average: averageDay(focus),
+    average: averageDay(focus, apart),
     twice: added - totalFocus,
-    focusChange: percentChange(totalFocus, focusTime(prevFocus)),
+    focusChange: percentChange(totalFocus, focusTotal(prevFocus, apart)),
     focusPerBreak: totalBreak > 0 ? totalFocus / totalBreak : null,
     categories: categoryRows,
     perDay,

@@ -3,7 +3,7 @@ import type { Category, SessionRecord } from "../store";
 import { addDays, clockTime, dayLabel, startOfDay, timeRange, weekDays } from "../dates";
 import { formatDuration } from "../timer";
 import { eventLanes, type CalendarEvent } from "../google";
-import { focusTime, withOverlaps } from "../analytics";
+import { focusTotal, withOverlaps } from "../analytics";
 import { soft } from "../colors";
 import { PlusIcon } from "./icons";
 import { formatDate, t } from "../i18n";
@@ -11,7 +11,7 @@ import { formatDate, t } from "../i18n";
 const HOUR = 3_600_000;
 
 /** A session in progress (the main timer's or the side task's), drawn on the ribbon as it grows. */
-export type LiveBlock = { startedAt: number; kind: "focus" | "break"; title: string; color: string; focusedMs: number };
+export type LiveBlock = { startedAt: number; title: string; color: string };
 
 type Props = {
   day: number;
@@ -19,6 +19,10 @@ type Props = {
   week: SessionRecord[];
   categories: Category[];
   live: LiveBlock[];
+  /** The same sessions as records, for the totals: one per task with categories apart, one per session without. */
+  running: SessionRecord[];
+  /** Categories count separately in the totals. */
+  apart: boolean;
   /** Google Calendar events for this day. */
   events: CalendarEvent[];
   /** A slim bar without hours or the week, shown during a session; events sit inside the track. */
@@ -30,21 +34,18 @@ type Props = {
   onAdd(): void;
 };
 
-/** Focus time of saved sessions and of running ones (ending now), focus on two tasks at once counted once. */
-const focusTotal = (list: SessionRecord[], running: Pick<SessionRecord, "startedAt" | "endedAt" | "focusedMs">[] = []) =>
-  focusTime([...list.filter((s) => s.kind === "focus"), ...running]);
-
 /** The day as a horizontal ribbon, from 08 to 20 or wider. */
-export function TodayRibbon({ day, now, week, categories, live, events, compact, onEvent, onDay, onOpen, onAdd }: Props) {
+export function TodayRibbon({ day, now, week, categories, live, running, apart, events, compact, onEvent, onDay, onOpen, onAdd }: Props) {
   const today = startOfDay(now);
   const isToday = day === today;
   const byId = new Map(categories.map((c) => [c.id, c]));
   const text = t();
   const sessions = week.filter((s) => startOfDay(s.startedAt) === day).sort((a, b) => a.startedAt - b.startedAt);
   const shownLive = isToday ? live : [];
-  // The sessions in progress count toward the totals before they're saved.
-  const liveFocus = shownLive.filter((l) => l.kind === "focus").map((l) => ({ startedAt: l.startedAt, endedAt: now, focusedMs: l.focusedMs }));
-  const dayTotal = focusTotal(sessions, liveFocus);
+  // The sessions in progress count toward today before they're saved, whatever day they started on.
+  const shownRunning = isToday ? running : [];
+  const totalOf = (list: SessionRecord[]) => focusTotal(list.filter((s) => s.kind === "focus"), apart);
+  const dayTotal = totalOf([...sessions, ...shownRunning]);
   const timed = eventLanes(events.filter((e) => !e.allDay && e.end > day && e.start < addDays(day, 1)));
 
   // Hours shown: 08 to 20, widened to fit everything on the day and, today, the current time, in steps of two.
@@ -139,7 +140,7 @@ export function TodayRibbon({ day, now, week, categories, live, events, compact,
   }
 
   const days = weekDays(day);
-  const totals = days.map((d) => focusTotal(week.filter((s) => startOfDay(s.startedAt) === d), d === today ? liveFocus : []));
+  const totals = days.map((d) => totalOf([...week.filter((s) => startOfDay(s.startedAt) === d), ...(d === today ? shownRunning : [])]));
   const most = Math.max(...totals, 1);
 
   return (
