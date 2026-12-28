@@ -30,6 +30,18 @@ export function closeTask(timer: T.Timer, done: DoneTask[], intention: string, c
 }
 
 /**
+ * Moves the start of the session, and with it the first task's: the time it
+ * gains or loses is that task's. The start can't move past the point where no
+ * time would be left in that task.
+ */
+export function moveSessionStart(timer: T.Timer, done: DoneTask[], startedAt: number, now: number): { timer: T.Timer; done: DoneTask[] } {
+  const latest = done.length ? currentTaskStart(timer, []) + done[0].focusedMs : Infinity;
+  const moved = T.moveStart(timer, Math.min(startedAt, latest), now);
+  const gained = T.elapsed(moved, now) - T.elapsed(timer, now);
+  return { timer: moved, done: done.map((d, i) => (i === 0 ? { ...d, focusedMs: d.focusedMs + gained } : d)) };
+}
+
+/**
  * The records to save for a focus session: `session` as is when it had one
  * task, or one record per task, linked by the session's start, when it had more.
  * `session` holds the task worked on last and the whole session's times.

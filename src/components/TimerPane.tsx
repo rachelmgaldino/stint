@@ -172,6 +172,7 @@ export function TimerPane(p: Props) {
       timer={timer}
       now={now}
       previousEnd={p.previousEnd}
+      done={p.done}
       onSave={(ms) => {
         p.onMoveStart(ms);
         setEditingStart(false);
