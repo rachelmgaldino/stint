@@ -7,6 +7,7 @@ import {
   currentTaskMs,
   currentTaskStart,
   joinParts,
+  moveSessionStart,
   moveSwitch,
   splitRecord,
   taskRecords,
@@ -46,6 +47,66 @@ describe("closing tasks while the session runs", () => {
     const paused = T.resume(T.pause(timer, at(10)), at(15));
     const done = closeTask(paused, [], "Task AFD", 1, at(22));
     expect(done[0].focusedMs).toBe(17 * MIN);
+  });
+});
+
+describe("moveSessionStart", () => {
+  const timer = T.start("focus", 60 * MIN, START);
+  const done = closeTask(timer, [], "A", 1, at(60));
+  const focused = (list: { focusedMs: number }[]) => list.map((d) => d.focusedMs / MIN);
+
+  it("gives the time of an earlier start to the first task", () => {
+    const moved = moveSessionStart(timer, done, at(-60), at(120));
+    expect(currentTaskMs(moved.timer, moved.done, at(120))).toBe(60 * MIN);
+    const records = taskRecords(session({ startedAt: at(-60), endedAt: at(120), focusedMs: T.elapsed(moved.timer, at(120)) }), moved.done);
+    expect(records.map((r) => [r.startedAt, r.endedAt, r.focusedMs / MIN])).toEqual([
+      [at(-60), at(60), 120],
+      [at(60), at(120), 60],
+    ]);
+  });
+
+  it("takes the time of a later start off the first task", () => {
+    const moved = moveSessionStart(timer, done, at(20), at(120));
+    expect(focused(moved.done)).toEqual([40]);
+    expect(currentTaskMs(moved.timer, moved.done, at(120))).toBe(60 * MIN);
+  });
+
+  it("leaves the tasks after the first as they were", () => {
+    const three = closeTask(timer, done, "B", 2, at(90));
+    const moved = moveSessionStart(timer, three, at(-15), at(120));
+    expect(focused(moved.done)).toEqual([75, 30]);
+    expect(currentTaskMs(moved.timer, moved.done, at(120))).toBe(30 * MIN);
+  });
+
+  it("keeps pauses out, before and after the switch, and while paused", () => {
+    // 10 minutes paused in the first task, and paused since 20 minutes into the second.
+    const paused = T.resume(T.pause(timer, at(10)), at(20));
+    const first = closeTask(paused, [], "A", 1, at(60));
+    const moved = moveSessionStart(T.pause(paused, at(80)), first, at(-30), at(120));
+    expect(focused(moved.done)).toEqual([80]);
+    expect(currentTaskMs(moved.timer, moved.done, at(120))).toBe(20 * MIN);
+  });
+
+  it("stops a start later than the first task's end there, so the next task keeps its time", () => {
+    const moved = moveSessionStart(timer, done, at(90), at(120));
+    expect(currentTaskStart(moved.timer, [])).toBe(at(60));
+    expect(focused(moved.done)).toEqual([0]);
+    expect(currentTaskMs(moved.timer, moved.done, at(120))).toBe(60 * MIN);
+    // Moving it back gives the first task its time again.
+    expect(focused(moveSessionStart(moved.timer, moved.done, START, at(120)).done)).toEqual([60]);
+  });
+
+  it("stops the start where a first task with a pause has no time left", () => {
+    // 10 minutes paused, so 50 of focus.
+    const paused = T.resume(T.pause(timer, at(10)), at(20));
+    const moved = moveSessionStart(paused, closeTask(paused, [], "A", 1, at(60)), at(55), at(120));
+    expect(currentTaskStart(moved.timer, [])).toBe(at(50));
+    expect(focused(moved.done)).toEqual([0]);
+    expect(currentTaskMs(moved.timer, moved.done, at(120))).toBe(60 * MIN);
+  });
+
+  it("only moves the timer when Next task wasn't used", () => {
+    expect(moveSessionStart(timer, [], at(-60), at(30))).toEqual({ timer: T.moveStart(timer, at(-60), at(30)), done: [] });
   });
 });
 

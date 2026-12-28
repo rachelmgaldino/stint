@@ -2,12 +2,15 @@ import { useState } from "react";
 import * as T from "../timer";
 import { atTime, clockTime, inputTime, startOfDay } from "../dates";
 import { t } from "../i18n";
+import { moveSessionStart, type DoneTask } from "../tasks";
 
 type Props = {
   timer: Exclude<T.Timer, { status: "idle" }>;
   now: number;
   /** When the last saved session today ended, to warn about an overlap. */
   previousEnd: number | null;
+  /** Tasks finished earlier in the session with Next task: the start can't use up the first one's time. */
+  done: DoneTask[];
   onSave(startedAt: number): void;
   onClose(): void;
 };
@@ -21,7 +24,7 @@ const MAX_BACK = 12 * 60 * MIN;
  * "When did you start?" for a timer that's already running: for the times
  * the timer gets started a while after the work did.
  */
-export function StartEditor({ timer, now, previousEnd, onSave, onClose }: Props) {
+export function StartEditor({ timer, now, previousEnd, done, onSave, onClose }: Props) {
   const text = t().timer;
   const [picked, setPicked] = useState(timer.startedAt);
   const [field, setField] = useState(inputTime(timer.startedAt));
@@ -43,7 +46,7 @@ export function StartEditor({ timer, now, previousEnd, onSave, onClose }: Props)
 
   const valid = atTime(0, field) !== null;
   const error = !valid ? text.startBadTime : picked < now - MAX_BACK ? text.startTooEarly : "";
-  const moved = T.moveStart(timer, picked, now);
+  const moved = moveSessionStart(timer, done, picked, now).timer;
   const left = T.remaining(moved, now);
   const preview =
     moved.status !== "running" || T.isFlow(moved)
@@ -52,6 +55,7 @@ export function StartEditor({ timer, now, previousEnd, onSave, onClose }: Props)
         ? text.startPreview(clockTime(moved.startedAt), clockTime(moved.endsAt))
         : text.startPreviewOver(clockTime(moved.endsAt));
   const overlaps = previousEnd !== null && picked < previousEnd;
+  const stops = done.length > 0 && moved.status !== "idle" && moved.startedAt < picked;
 
   return (
     <div
@@ -97,6 +101,7 @@ export function StartEditor({ timer, now, previousEnd, onSave, onClose }: Props)
           {error || preview}
         </p>
         {!error && overlaps && <p className="start-note">{text.startOverlaps(clockTime(previousEnd))}</p>}
+        {!error && stops && <p className="start-note">{text.startStops(clockTime(moved.startedAt))}</p>}
         <div className="confirm-actions">
           <button type="button" className="secondary" onClick={onClose}>
             {text.cancel}

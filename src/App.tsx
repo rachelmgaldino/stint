@@ -30,7 +30,7 @@ import { setLook } from "./look";
 import { DEMO, demoEvents } from "./demo";
 import { nextBreak } from "./breaks";
 import { pastIntentions } from "./intentions";
-import { closeTask, countSessions, sessionKey, taskRecords } from "./tasks";
+import { closeTask, countSessions, moveSessionStart, sessionKey, taskRecords } from "./tasks";
 import { SIZE_STEP, cleanSize, setUiSize } from "./fit";
 import { DemoBanner } from "./components/DemoBanner";
 import { TestTag, UpdatePill } from "./components/UpdatePill";
@@ -904,7 +904,7 @@ export default function App() {
             onResume={() => setLive((l) => ({ ...l, timer: T.resume(l.timer, Date.now()) }))}
             onSetRemaining={setRemaining}
             onAdjust={adjust}
-            onMoveStart={(ms) => setLive((l) => ({ ...l, timer: T.moveStart(l.timer, ms, Date.now()) }))}
+            onMoveStart={(ms) => setLive((l) => ({ ...l, ...moveSessionStart(l.timer, l.done ?? [], ms, Date.now()) }))}
             previousEnd={previousEnd}
             onTakeBreak={takeBreak}
             onFinish={() => finish()}

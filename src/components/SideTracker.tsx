@@ -105,6 +105,7 @@ export function SideTracker(p: Props) {
             timer={timer}
             now={p.now}
             previousEnd={p.previousEnd}
+            done={[]}
             onSave={(ms) => {
               p.onMoveStart(ms);
               setEditingStart(false);
