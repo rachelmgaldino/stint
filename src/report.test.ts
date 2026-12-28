@@ -89,6 +89,33 @@ describe("day report", () => {
     expect(tasksSummary(day, tasks, 60 * MIN).split("\n").slice(1)).toEqual(["Payroll: 1h", "Laundry: 20min", "", "All focus: 1h"]);
   });
 
+  it("with categories apart, counts each one's time at once once, and adds them up", () => {
+    setLanguage("en");
+    // Peoplenity 9:00 to 10:30 on two tasks, and Study beside it for the last half hour.
+    const overlapping = [
+      session("focus", at(9), 60, { intention: "Payroll" }),
+      session("focus", at(9, 30), 60, { intention: "Hiring" }),
+      session("focus", at(10), 30, { categoryId: 2, intention: "Course" }),
+    ];
+    const rows = dayCsv(day, overlapping, cats, true).trim().split("\r\n");
+    expect(rows.slice(-3)).toEqual([
+      "2026-10-19,,,Focus,Peoplenity,,1:30,1.50",
+      "2026-10-19,,,Focus,Study,,0:30,0.50",
+      "2026-10-19,,,All focus,,,2:00,2.00",
+    ]);
+    const lines = daySummary(day, overlapping, cats, true).split("\n");
+    expect([lines[1], ...lines.slice(4, 6)]).toEqual(["Focused 2h in 3 sessions", "Peoplenity: 1h30min", "Study: 30min"]);
+  });
+
+  it("puts removed categories under one name, still counted apart", () => {
+    setLanguage("en");
+    // In the same hour, two tasks of one and a task of the other.
+    const removed = [8, 9, 8].map((categoryId) => session("focus", at(9), 60, { categoryId }));
+    const totals = (apart: boolean) => dayCsv(day, removed, cats, apart).trim().split("\r\n").slice(-2);
+    expect(totals(false)).toEqual(["2026-10-19,,,Focus,Removed category,,3:00,3.00", "2026-10-19,,,All focus,,,1:00,1.00"]);
+    expect(totals(true)).toEqual(["2026-10-19,,,Focus,Removed category,,2:00,2.00", "2026-10-19,,,All focus,,,2:00,2.00"]);
+  });
+
   it("sums the day up in a few lines", () => {
     setLanguage("en");
     expect(daySummary(day, sessions, cats)).toBe(

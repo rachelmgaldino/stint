@@ -27,6 +27,8 @@ type Props = {
   /** The week's calendar events that haven't been made into sessions. */
   events: CalendarEvent[];
   categories: Category[];
+  /** Categories count separately in the totals. */
+  apart: boolean;
   byId: Map<number, Category>;
   filter: Filter;
   picked: Picked;
@@ -41,7 +43,7 @@ type Props = {
 };
 
 /** Saves the day as a CSV or copies a short summary, each saying so for a moment. */
-function DayExport({ day, sessions, categories }: { day: number; sessions: SessionRecord[]; categories: Category[] }) {
+function DayExport({ day, sessions, categories, apart }: { day: number; sessions: SessionRecord[]; categories: Category[]; apart: boolean }) {
   const text = t().report;
   const [done, setDone] = useState<"csv" | "copy" | "failed" | null>(null);
   useEffect(() => {
@@ -52,14 +54,14 @@ function DayExport({ day, sessions, categories }: { day: number; sessions: Sessi
 
   const save = async () => {
     try {
-      if (await saveReport(`stint-${isoDay(day)}.csv`, dayCsv(day, sessions, categories))) setDone("csv");
+      if (await saveReport(`stint-${isoDay(day)}.csv`, dayCsv(day, sessions, categories, apart))) setDone("csv");
     } catch (e) {
       console.warn("export failed", e);
       setDone("failed");
     }
   };
   const copy = async () => {
-    await copyText(daySummary(day, sessions, categories));
+    await copyText(daySummary(day, sessions, categories, apart));
     setDone("copy");
   };
 
@@ -103,7 +105,7 @@ export function CopyButton({ title, text }: { title: string; text(): string }) {
 }
 
 /** The day: everything that happened from top to bottom, and where the time went. */
-export function DayAnalytics({ day, now, sessions, listed, total, events, categories, byId, filter, picked, onPick, onOpen, onEvent, onCountEvent, onAdd, children }: Props) {
+export function DayAnalytics({ day, now, sessions, listed, total, events, categories, apart, byId, filter, picked, onPick, onOpen, onEvent, onCountEvent, onAdd, children }: Props) {
   const [notesOnly, setNotesOnly] = useState(false);
   const text = t().analytics;
   const today = startOfDay(now);
@@ -271,7 +273,7 @@ export function DayAnalytics({ day, now, sessions, listed, total, events, catego
                   {text.showWholeDay}
                 </button>
               )}
-              <DayExport day={day} sessions={sessions.filter((s) => !s.live)} categories={categories} />
+              <DayExport day={day} sessions={sessions.filter((s) => !s.live)} categories={categories} apart={apart} />
               <button className="chip-button" aria-pressed={notesOnly} onClick={() => setNotesOnly(!notesOnly)}>
                 {text.notesOnly}
               </button>

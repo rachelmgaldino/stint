@@ -16,6 +16,8 @@ type Props = {
   rows: CategoryRow[];
   /** Focus time of each day under the filter. */
   perDay: Stats["perDay"];
+  /** Categories count separately in the totals. */
+  apart: boolean;
   byId: Map<number, Category>;
   picked: Picked;
   /** Days are too narrow for beads of one hour on a phone, so they are of two. */
@@ -25,7 +27,7 @@ type Props = {
 };
 
 /** The month as strings of beads: a row per week, and on each day a string per category, as long as its time. */
-export function MonthBoard({ now, sessions, shown, rows, perDay, byId, picked, phone, onPick, onWeek }: Props) {
+export function MonthBoard({ now, sessions, shown, rows, perDay, apart, byId, picked, phone, onPick, onWeek }: Props) {
   const text = t().analytics;
   const today = startOfDay(now);
   const full = phone ? 120 : 60;
@@ -50,7 +52,7 @@ export function MonthBoard({ now, sessions, shown, rows, perDay, byId, picked, p
     const list = shown.filter((s) => startOfDay(s.startedAt) === day);
     const focus = list.filter((s) => s.kind === "focus");
     const pickedTime = onePicked ? sum(list.filter(lit)) : 0;
-    const { parts, beside } = splitDay(focus, rows);
+    const { parts, beside } = splitDay(focus, rows, apart);
     const breaks = sum(list.filter((s) => s.kind === "break"));
     const isBest = ms > 0 && ms === best;
     const split = [isBest && text.bestDay, ...parts, beside > 0 && text.beside(shortDuration(beside)), breaks > 0 && `${shortDuration(breaks)} ${text.ofBreaks}`].filter(Boolean);

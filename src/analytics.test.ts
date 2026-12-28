@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactDuration, computeStats, focusTime, nextRange, percentChange, previousRange, rangeFor, splitDay, switchRange, taskOf, timesOf, withOverlaps } from "./analytics";
+import { compactDuration, computeStats, focusTime, focusTotal, nextRange, percentChange, previousRange, rangeFor, splitDay, switchRange, taskOf, timesOf, withOverlaps } from "./analytics";
 import type { Category, SessionRecord } from "./store";
 
 const MIN = 60_000;
@@ -101,6 +101,24 @@ describe("focusTime", () => {
     // 9:00–10:00, 9:50–10:20 and 10:10–10:40 cover 9:00–10:40 (100 minutes); 11:00–11:10 adds 10.
     const list = [span(at(10, 10), at(10, 40), 30), span(at(9, 0), at(10, 0), 60), span(at(11, 0), at(11, 10), 10), span(at(9, 50), at(10, 20), 30)];
     expect(focusTime(list)).toBe(110 * MIN);
+  });
+});
+
+describe("focusTotal", () => {
+  const hour = (categoryId: number | null) => session("focus", new Date(2026, 9, 17, 9).getTime(), 60, { categoryId });
+  /** The hours that sessions at the same hour add up to, with categories together and apart. */
+  const hours = (...ids: (number | null)[]) => [false, true].map((apart) => focusTotal(ids.map(hour), apart) / (60 * MIN));
+
+  it("counts time at once once or, with categories apart, once in each category", () => {
+    expect(hours(1, 2)).toEqual([1, 2]);
+    expect(hours(1, 1)).toEqual([1, 1]);
+    expect(hours(1, 2, 1)).toEqual([1, 2]);
+    expect(hours()).toEqual([0, 0]);
+  });
+
+  it("takes focus without a category as a category of its own", () => {
+    expect(hours(null, 1)).toEqual([1, 2]);
+    expect(hours(null, null)).toEqual([1, 1]);
   });
 });
 
@@ -325,11 +343,50 @@ describe("computeStats", () => {
     // Work runs from 9:00 to 10:30 on two tasks, and Study beside its last half hour.
     expect(splitDay([study, also, work], categories)).toEqual({ parts: ["Peoplenity 1h30", "Study 45m"], beside: 30 * MIN });
     expect(splitDay([study], categories)).toEqual({ parts: ["Study 45m"], beside: 0 });
+    // Apart, the day counts that half hour for both.
+    expect(splitDay([study, also, work], categories, true)).toEqual({ parts: ["Peoplenity 1h30", "Study 45m"], beside: 0 });
   });
 
   it("doesn't call a minute's crossing shared, as times are saved to the minute in places", () => {
     const list = [session("focus", at(9, 0), 61), session("focus", at(10, 0), 60, { categoryId: 2 })];
     expect(splitDay(list, computeStats(range, list, [], cats).categories).beside).toBe(0);
+  });
+
+  it("with categories apart, adds up the categories, each with its own time at once counted once", () => {
+    const friday = -86_400_000;
+    const list = [
+      // Saturday: Peoplenity 9:00 to 10:30 on one task twice, and Study beside it from 10:00 to 10:45.
+      session("focus", at(9, 0), 60, { intention: "Payroll" }),
+      session("focus", at(9, 30), 60, { intention: "Payroll" }),
+      session("focus", at(10, 0), 45, { categoryId: 2 }),
+      session("break", at(11, 0), 30),
+      // Friday: an hour on both.
+      session("focus", at(14, 0) + friday, 60, { intention: "Payroll" }),
+      session("focus", at(14, 0) + friday, 60, { categoryId: 2 }),
+    ];
+    // The week before: Peoplenity twice in one hour, and Study beside it for 25 minutes.
+    const before = [
+      session("focus", at(9, 0) + 7 * friday, 60),
+      session("focus", at(9, 0) + 7 * friday, 60),
+      session("focus", at(9, 0) + 7 * friday, 25, { categoryId: 2 }),
+    ];
+    const o = computeStats(rangeFor("week", day), list, before, cats, true);
+    expect(o.categories.map((c) => [c.name, c.ms / MIN])).toEqual([
+      ["Peoplenity", 90 + 60],
+      ["Study", 45 + 60],
+    ]);
+    expect(o.totalFocus).toBe(255 * MIN);
+    expect(o.categories.map((c) => c.ratio)).toEqual([150 / 255, 105 / 255]);
+    expect(o.perDay.map((d) => d.ms / MIN)).toEqual([0, 0, 0, 0, 120, 135, 0]);
+    expect(o.average).toBe(127.5 * MIN);
+    // Only the half hour of Peoplenity beside itself.
+    expect(o.twice).toBe(30 * MIN);
+    // 255 against 85 minutes, 150 against 60 and 105 against 25.
+    expect(o.focusChange).toBeCloseTo(200);
+    expect(o.categories.map((c) => c.change)).toEqual([150, 320]);
+    expect(o.focusPerBreak).toBe(8.5);
+    // A task keeps every session added up.
+    expect(o.categories.map((c) => c.tasks.map((task) => task.ms / MIN))).toEqual([[180], [105]]);
   });
 
   it("has no change for a category that is new in this period", () => {

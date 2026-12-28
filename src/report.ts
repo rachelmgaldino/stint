@@ -1,4 +1,4 @@
-import { compactDuration, focusTime } from "./analytics";
+import { categoryTime, compactDuration, focusTotal, groupBy } from "./analytics";
 import { inputTime, timeRange, timeSpan } from "./dates";
 import { capitalize, formatDate, language, t } from "./i18n";
 import type { Category, SessionRecord } from "./store";
@@ -19,13 +19,12 @@ export function hoursMinutes(ms: number): string {
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 }
 
-function totalsByCategory(sessions: SessionRecord[], categories: Category[]) {
+function totalsByCategory(sessions: SessionRecord[], categories: Category[], apart: boolean) {
   const byId = new Map(categories.map((c) => [c.id, c]));
   const rows = new Map<string, number>();
-  for (const s of sessions) {
-    if (s.kind !== "focus") continue;
-    const name = s.categoryId === null ? t().report.noCategory : byId.get(s.categoryId)?.name ?? t().analytics.removedCategory;
-    rows.set(name, (rows.get(name) ?? 0) + s.focusedMs);
+  for (const [id, list] of groupBy(sessions.filter((s) => s.kind === "focus"), (s) => s.categoryId)) {
+    const name = id === null ? t().report.noCategory : byId.get(id)?.name ?? t().analytics.removedCategory;
+    rows.set(name, (rows.get(name) ?? 0) + categoryTime(list, apart));
   }
   return [...rows.entries()].sort((a, b) => b[1] - a[1]);
 }
@@ -35,7 +34,7 @@ function totalsByCategory(sessions: SessionRecord[], categories: Category[]) {
  * Portuguese uses semicolons and decimal commas, which is what Excel set to
  * Brazilian Portuguese expects.
  */
-export function dayCsv(day: number, sessions: SessionRecord[], categories: Category[]): string {
+export function dayCsv(day: number, sessions: SessionRecord[], categories: Category[], apart = false): string {
   const text = t().report;
   const pt = language() === "pt-BR";
   const sep = pt ? ";" : ",";
@@ -72,10 +71,10 @@ export function dayCsv(day: number, sessions: SessionRecord[], categories: Categ
     );
   }
 
-  const focus = focusTime(ordered.filter((s) => s.kind === "focus"));
+  const focus = focusTotal(ordered.filter((s) => s.kind === "focus"), apart);
   const breaks = ordered.filter((s) => s.kind === "break").reduce((a, s) => a + s.focusedMs, 0);
   lines.push("", line([text.totals, "", "", "", "", "", text.durationCol, text.hoursCol]));
-  for (const [name, ms] of totalsByCategory(ordered, categories)) {
+  for (const [name, ms] of totalsByCategory(ordered, categories, apart)) {
     lines.push(line([date, "", "", t().focus, name, "", hoursMinutes(ms), hours(ms)]));
   }
   lines.push(line([date, "", "", text.allFocus, "", "", hoursMinutes(focus), hours(focus)]));
@@ -85,12 +84,12 @@ export function dayCsv(day: number, sessions: SessionRecord[], categories: Categ
 }
 
 /** The day as a few lines of plain text: totals, hours per category, then each session. */
-export function daySummary(day: number, sessions: SessionRecord[], categories: Category[]): string {
+export function daySummary(day: number, sessions: SessionRecord[], categories: Category[], apart = false): string {
   const text = t().report;
   const byId = new Map(categories.map((c) => [c.id, c]));
   const ordered = [...sessions].sort((a, b) => a.startedAt - b.startedAt);
   const focus = ordered.filter((s) => s.kind === "focus");
-  const focusMs = focusTime(focus);
+  const focusMs = focusTotal(focus, apart);
   const breakMs = ordered.filter((s) => s.kind === "break").reduce((a, s) => a + s.focusedMs, 0);
   const title = capitalize(formatDate(day, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
 
@@ -98,7 +97,7 @@ export function daySummary(day: number, sessions: SessionRecord[], categories: C
   if (ordered.length === 0) return [...out, t().analytics.noSessions].join("\n");
   out.push(text.focusedLine(compactDuration(focusMs), countSessions(focus), compactDuration(breakMs)));
   out.push(timeRange(ordered[0].startedAt, ordered[ordered.length - 1].endedAt));
-  const cats = totalsByCategory(ordered, categories);
+  const cats = totalsByCategory(ordered, categories, apart);
   if (cats.length) {
     out.push("");
     for (const [name, ms] of cats) out.push(`${name}: ${compactDuration(ms)}`);
@@ -117,7 +116,7 @@ export function daySummary(day: number, sessions: SessionRecord[], categories: C
   return out.join("\n");
 }
 
-/** The time on each task of the day, for pasting into a work diary. `total` is the day's focus, tasks done at once counted once. */
+/** The time on each task of the day, for pasting into a work diary. `total` is the day's focus, which can be less than the tasks added up. */
 export function tasksSummary(day: number, rows: { name: string; ms: number }[], total: number): string {
   const title = capitalize(formatDate(day, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
   return [`Stint · ${title}`, ...rows.map((r) => `${r.name}: ${compactDuration(r.ms)}`), "", `${t().report.allFocus}: ${compactDuration(total)}`].join("\n");

@@ -65,6 +65,8 @@ export type Settings = {
   autoBreak: boolean;
   /** Focus sessions per day, shown as dots above the timer. */
   dailyGoal: number;
+  /** Time on two categories at once counts in full for each, instead of once. */
+  categoriesApart: boolean;
   /** Open the reflection dialog when a focus session ends. */
   askReflection: boolean;
   /** The mood a session gets when it isn't rated, and the dialog's preset. */
@@ -135,6 +137,7 @@ export const defaultSettings: Settings = {
   sound: true,
   autoBreak: false,
   dailyGoal: 4,
+  categoriesApart: false,
   askReflection: true,
   defaultRating: 2,
   notifyFocusEnd: true,

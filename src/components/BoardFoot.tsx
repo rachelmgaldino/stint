@@ -17,6 +17,8 @@ type Props = {
   rows: CategoryRow[];
   /** The focus time at the top of the page, which a picked task is a share of. */
   total: number;
+  /** Categories count separately in the totals. */
+  apart: boolean;
   byId: Map<number, Category>;
   filter: Filter;
   picked: Picked;
@@ -25,7 +27,7 @@ type Props = {
 };
 
 /** Under the week and the month: how long an average day is, and what is lit up. */
-export function BoardFoot({ range, now, before, stats, averageBefore, shown, rows, total, byId, filter, picked, onPick, onDay }: Props) {
+export function BoardFoot({ range, now, before, stats, averageBefore, shown, rows, total, apart, byId, filter, picked, onPick, onDay }: Props) {
   const text = t().analytics;
   const { average, perDay } = stats;
   const month = range.kind === "month";
@@ -35,7 +37,7 @@ export function BoardFoot({ range, now, before, stats, averageBefore, shown, row
   const dayNote = (d: number) => {
     const list = shown.filter((s) => startOfDay(s.startedAt) === d);
     const focus = list.filter((s) => s.kind === "focus");
-    const { parts, beside } = splitDay(focus, rows);
+    const { parts, beside } = splitDay(focus, rows, apart);
     if (parts.length === 0) return `${d > now ? text.stillToCome : text.noFocusOnDay}.`;
     const time = shortDuration(perDay.find((x) => x.day === d)!.ms);
     return text.pickedDay(time, new Intl.ListFormat(locale()).format(parts), beside ? shortDuration(beside) : null, text.nSessions(list.length));

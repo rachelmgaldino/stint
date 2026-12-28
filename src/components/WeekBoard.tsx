@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { categoryLook, dayTime, focusTime, shortDuration, taskOf, timesOf, type Picked, type Range } from "../analytics";
+import { categoryLook, dayTime, focusTotal, shortDuration, taskOf, timesOf, type Picked, type Range } from "../analytics";
 import { boardHours, eventsOn, stringsOf, toneOf, type OnString, type Paint } from "../beads";
 import { tone } from "../colors";
 import { startOfDay, timeRange, weekDays } from "../dates";
@@ -18,6 +18,8 @@ type Props = {
   sessions: SessionRecord[];
   /** What the filter leaves of them. */
   shown: SessionRecord[];
+  /** Categories count separately in the totals. */
+  apart: boolean;
   byId: Map<number, Category>;
   events: CalendarEvent[];
   picked: Picked;
@@ -27,7 +29,7 @@ type Props = {
 };
 
 /** The week as strings of beads: a row per day, each thing placed by the clock, striped where it runs beside another, and what is picked lit up. */
-export function WeekBoard({ range, now, sessions, shown, byId, events, picked, onPick, onDay, onEvent }: Props) {
+export function WeekBoard({ range, now, sessions, shown, apart, byId, events, picked, onPick, onDay, onEvent }: Props) {
   const text = t().analytics;
   const today = startOfDay(now);
   const days = weekDays(range.from).map((day) => {
@@ -36,7 +38,7 @@ export function WeekBoard({ range, now, sessions, shown, byId, events, picked, o
     return {
       day,
       list,
-      total: focusTime(list.filter((s) => s.kind === "focus")),
+      total: focusTotal(list.filter((s) => s.kind === "focus"), apart),
       worked: sessions.some((s) => here(s) && s.kind === "focus"),
       events: eventsOn(day, events),
     };

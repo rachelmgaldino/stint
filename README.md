@@ -23,6 +23,7 @@ I plan my day in focus sessions: say what I'm about to do, run a timer, note how
 - A short reflection afterwards (what got done, how it felt), which can be switched off
 - Add or edit past sessions and breaks by hand, and move the start of a running session if you started the timer late
 - Analytics by day, week and month: a timeline of the day with notes and breaks, focus by category and task, and change from the previous period, or for a day from an average day of the week before
+- Time on two tasks at once counts once in the totals, with a setting to count it in full for each category instead
 - Export a day as a CSV, or copy a short summary
 - Two-way link with Google Calendar: sessions from the categories you choose are written to a calendar you pick, and your calendar's events show beside your sessions, where a past one can count as focus
 - Updates itself: Settings checks GitHub for a newer version and Update now installs it and restarts, with a quiet check when it opens and every six hours
