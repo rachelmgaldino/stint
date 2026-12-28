@@ -131,6 +131,20 @@ test("the month keeps its scale under a filter", async ({ page }) => {
   await expect(board).toHaveCSS("--slots", "12");
 });
 
+test("the month says which day is the best one, under a filter too", async ({ page }) => {
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+  const best = page.locator(".month-board .board-tip", { hasText: "Best day" });
+  await page.getByRole("button", { name: "Monday 21 December, 11h" }).hover();
+  await expect(best).toHaveText("Monday 21 DecemberBest day, Design 10h, Study 1h");
+  await expect(best).toBeVisible();
+  await page.getByRole("button", { name: /^Study/ }).click();
+  await expect(best).toHaveText("Wednesday 16 DecemberBest day, Study 2h");
+  // November has no focus, so no day of it is the best.
+  await page.getByRole("button", { name: "Previous period" }).click();
+  await expect(page.getByRole("heading", { name: "November 2026" })).toBeVisible();
+  await expect(best).toHaveCount(0);
+});
+
 test("the beads stay the same size in a window bigger than the one Stint is drawn for", async ({ page }) => {
   // The first on the screen, a whole one in every view.
   const bead = async () => (await page.locator(".bead").first().boundingBox())!.width;
