@@ -1,4 +1,4 @@
-import { categoryTime, compactDuration, focusTotal, groupBy } from "./analytics";
+import { addsUp, categoryTime, compactDuration, focusTotal, groupBy } from "./analytics";
 import { inputTime, timeRange, timeSpan } from "./dates";
 import { capitalize, formatDate, language, t } from "./i18n";
 import type { Category, SessionRecord } from "./store";
@@ -71,13 +71,14 @@ export function dayCsv(day: number, sessions: SessionRecord[], categories: Categ
     );
   }
 
-  const focus = focusTotal(ordered.filter((s) => s.kind === "focus"), apart);
+  const focus = ordered.filter((s) => s.kind === "focus");
+  const focusMs = focusTotal(focus, apart);
   const breaks = ordered.filter((s) => s.kind === "break").reduce((a, s) => a + s.focusedMs, 0);
   lines.push("", line([text.totals, "", "", "", "", "", text.durationCol, text.hoursCol]));
   for (const [name, ms] of totalsByCategory(ordered, categories, apart)) {
     lines.push(line([date, "", "", t().focus, name, "", hoursMinutes(ms), hours(ms)]));
   }
-  lines.push(line([date, "", "", text.allFocus, "", "", hoursMinutes(focus), hours(focus)]));
+  lines.push(line([date, "", "", addsUp(focus, apart) ? text.allCategories : text.allFocus, "", "", hoursMinutes(focusMs), hours(focusMs)]));
   if (breaks > 0) lines.push(line([date, "", "", text.allBreaks, "", "", hoursMinutes(breaks), hours(breaks)]));
   // The byte order mark lets Excel read accents as UTF-8.
   return "﻿" + lines.join("\r\n") + "\r\n";
@@ -95,7 +96,7 @@ export function daySummary(day: number, sessions: SessionRecord[], categories: C
 
   const out = [`Stint · ${title}`];
   if (ordered.length === 0) return [...out, t().analytics.noSessions].join("\n");
-  out.push(text.focusedLine(compactDuration(focusMs), countSessions(focus), compactDuration(breakMs)));
+  out.push(text.focusedLine(compactDuration(focusMs), countSessions(focus), compactDuration(breakMs), addsUp(focus, apart)));
   out.push(timeRange(ordered[0].startedAt, ordered[ordered.length - 1].endedAt));
   const cats = totalsByCategory(ordered, categories, apart);
   if (cats.length) {
@@ -116,8 +117,8 @@ export function daySummary(day: number, sessions: SessionRecord[], categories: C
   return out.join("\n");
 }
 
-/** The time on each task of the day, for pasting into a work diary. `total` is the day's focus, which can be less than the tasks added up. */
-export function tasksSummary(day: number, rows: { name: string; ms: number }[], total: number): string {
+/** The time on each task of the day, for pasting into a work diary. `total` is the day's focus, which can be less than the tasks added up, or its categories `addedUp`. */
+export function tasksSummary(day: number, rows: { name: string; ms: number }[], total: number, addedUp = false): string {
   const title = capitalize(formatDate(day, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
-  return [`Stint · ${title}`, ...rows.map((r) => `${r.name}: ${compactDuration(r.ms)}`), "", `${t().report.allFocus}: ${compactDuration(total)}`].join("\n");
+  return [`Stint · ${title}`, ...rows.map((r) => `${r.name}: ${compactDuration(r.ms)}`), "", `${addedUp ? t().report.allCategories : t().report.allFocus}: ${compactDuration(total)}`].join("\n");
 }

@@ -384,7 +384,8 @@ describe("computeStats", () => {
     // 255 against 85 minutes, 150 against 60 and 105 against 25.
     expect(o.focusChange).toBeCloseTo(200);
     expect(o.categories.map((c) => c.change)).toEqual([150, 320]);
-    expect(o.focusPerBreak).toBe(8.5);
+    // Breaks compare with the time spent focusing: 105 minutes on Saturday and 60 on Friday, for 30 of break.
+    expect(o.focusPerBreak).toBe(5.5);
     // A task keeps every session added up.
     expect(o.categories.map((c) => c.tasks.map((task) => task.ms / MIN))).toEqual([[180], [105]]);
   });

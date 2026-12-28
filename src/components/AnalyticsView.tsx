@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  addsUp,
   averageDay,
   categoryLook,
   categoryTime,
@@ -150,8 +151,6 @@ export function AnalyticsView({ range, sessions, previous, categories, apart, on
   const savedFocus = focus.filter((s) => !s.live);
   const focusBefore = previous.filter(matches(filter)).filter((s) => s.kind === "focus");
   const total = add(focus);
-  // Categories added up can be more than the time spent focusing; one category's time can't.
-  const word = apart && filter === "all" ? text.inTotal : text.inFocus;
   const totalBefore = range.kind === "day" ? averageDay(focusBefore, apart) ?? 0 : add(focusBefore);
   // Without the filtered category a week or a month is down 100%, while a day only says what an average one was.
   const focused = range.kind === "day" ? total > 0 : all.categories.length > 0;
@@ -176,7 +175,7 @@ export function AnalyticsView({ range, sessions, previous, categories, apart, on
       {range.kind === "day" && savedFocus.length > 0 ? (
         <CopyButton
           title={text.copyTasks}
-          text={() => tasksSummary(range.from, computeStats(range, savedFocus, [], categories, apart).categories.flatMap((c) => c.tasks), add(savedFocus))}
+          text={() => tasksSummary(range.from, computeStats(range, savedFocus, [], categories, apart).categories.flatMap((c) => c.tasks), add(savedFocus), addsUp(savedFocus, apart))}
         />
       ) : undefined}
     </TimeWent>
@@ -224,7 +223,7 @@ export function AnalyticsView({ range, sessions, previous, categories, apart, on
       <div className="period-sum">
         <p className="sum-total">
           <span>
-            <strong>{dayTime(total, dayAhead)}</strong> {word}
+            <strong>{dayTime(total, dayAhead)}</strong> {addsUp(focus, apart) ? text.inTotal : text.inFocus}
           </span>
           <span className="muted">
             {over && focused && totalBefore > 0 && <Change value={percentChange(total, totalBefore)} />}{" "}
@@ -338,7 +337,6 @@ export function AnalyticsView({ range, sessions, previous, categories, apart, on
               shown={shown}
               rows={rows}
               total={total}
-              word={word}
               apart={apart}
               byId={byId}
               filter={filter}
